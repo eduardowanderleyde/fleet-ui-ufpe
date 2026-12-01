@@ -9,9 +9,11 @@
 #   make robot-up ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
 # Descoberta do DDS por unicast (19/11/2026): na rede do TurtleBot4 do CIn o
 # multicast do DDS não chega ao PC. Com ROBOT_IP, o docker/entrypoint.sh gera um
-# XML do CycloneDDS com o robô como peer (fleet_ws/scripts/cyclone_unicast.py).
+# XML do CycloneDDS com o robô como peer (fleet_ws/scripts/cyclone_unicast.py)
+# e exporta CYCLONEDDS_URI=file://... para todos os processos do modo robô.
 # docker/ e fleet_ws/scripts/ vêm da pasta do repositório, então essa correção
-# vale com `git pull`, sem refazer a imagem. ROBOT_DDS_UNICAST=false desliga.
+# vale com `git pull`, sem refazer a imagem. ROBOT_UNICAST=false desliga.
+# Detalhes: docs/ufpe/robo_real_unicast.md.
 x-robot-common: &robot-common
   entrypoint: ["bash", "/workspace/docker/entrypoint.sh"]
   volumes:
@@ -20,7 +22,12 @@ x-robot-common: &robot-common
 
 x-robot-env: &robot-env
   ROBOT_IP: ${ROBOT_IP:-}
+  PC_IP: ${PC_IP:-}
+  ROBOT_PEERS: ${ROBOT_PEERS:-}
+  ROBOT_UNICAST: ${ROBOT_UNICAST:-true}
   ROBOT_DDS_UNICAST: ${ROBOT_DDS_UNICAST:-true}
+  ROBOT_DISABLE_MULTICAST: ${ROBOT_DISABLE_MULTICAST:-false}
+  CYCLONEDDS_URI: ${CYCLONEDDS_URI:-}
   ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
   RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}
   FLEET_USE_SIM_TIME: "false"

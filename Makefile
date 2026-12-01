@@ -92,13 +92,19 @@ cbsoft-analise:
 # ROBOT_IP: IP do robô. Com ele, o PC procura o robô por unicast no DDS, porque
 #   na rede do TurtleBot4 do CIn a descoberta por multicast não chega ao PC
 #   (19/11/2026). O robô também precisa do IP do PC como peer: ver
-#   docs/ufpe/robo_real.md. ROBOT_DDS_UNICAST=false volta ao multicast.
+#   docs/ufpe/robo_real_unicast.md. ROBOT_UNICAST=false volta ao multicast.
+#   PC_IP força a interface; ROBOT_PEERS acrescenta peers (vírgula).
 #   make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
 ROBOT_DOMAIN ?= 0
 ROBOT_RMW ?= rmw_cyclonedds_cpp
 ROBOT_NAMESPACE ?=
 ROBOT_IP ?=
-ROBOT_DDS_UNICAST ?= true
+PC_IP ?=
+ROBOT_PEERS ?=
+ROBOT_UNICAST ?= true
+# Alias legado (mesmo efeito que ROBOT_UNICAST).
+ROBOT_DDS_UNICAST ?= $(ROBOT_UNICAST)
+ROBOT_DISABLE_MULTICAST ?= false
 
 robot-check:
 	$(COMPOSE) run --rm --no-deps \
@@ -106,7 +112,11 @@ robot-check:
 		-e RMW_IMPLEMENTATION=$(ROBOT_RMW) \
 		-e ROBOT_NAMESPACE=$(ROBOT_NAMESPACE) \
 		-e ROBOT_IP=$(ROBOT_IP) \
+		-e PC_IP=$(PC_IP) \
+		-e ROBOT_PEERS=$(ROBOT_PEERS) \
+		-e ROBOT_UNICAST=$(ROBOT_UNICAST) \
 		-e ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
+		-e ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
 		-e ROS_DISTRO=$(ROS_DISTRO) \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
@@ -133,7 +143,9 @@ robot-check:
 ROBOT_CONNECT_WIGGLE ?= true
 ROBOT_ENV = ROS_DOMAIN_ID=$(ROBOT_DOMAIN) RMW_IMPLEMENTATION=$(ROBOT_RMW) TZ=$(TZ_LOCAL) \
 	NAV2_CONTROLLER=$(NAV2_CONTROLLER) ROBOT_IP=$(ROBOT_IP) ROBOT_CONNECT_WIGGLE=$(ROBOT_CONNECT_WIGGLE) \
-	ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
+	PC_IP=$(PC_IP) ROBOT_PEERS=$(ROBOT_PEERS) \
+	ROBOT_UNICAST=$(ROBOT_UNICAST) ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
+	ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
 	ROBOT_NAMESPACE=$(ROBOT_NAMESPACE) ROS_DISTRO=$(ROS_DISTRO)
 ROBOT_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.robot.yml
 
@@ -164,10 +176,15 @@ robot-check-humble:
 		-e RMW_IMPLEMENTATION=$(ROBOT_RMW) \
 		-e ROBOT_NAMESPACE=$(ROBOT_NAMESPACE) \
 		-e ROBOT_IP=$(ROBOT_IP) \
+		-e PC_IP=$(PC_IP) \
+		-e ROBOT_PEERS=$(ROBOT_PEERS) \
+		-e ROBOT_UNICAST=$(ROBOT_UNICAST) \
 		-e ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
+		-e ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
 		-e ROS_DISTRO=humble \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/backend:/workspace/backend:ro \
+		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
 		-w /workspace/fleet_ws backend \
 		bash -c "source /opt/ros/humble/setup.bash && python3 scripts/robot_preflight.py"
 
