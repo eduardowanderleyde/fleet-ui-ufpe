@@ -12,7 +12,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Vite 8 / jsdom 30 / undici precisam de Node ≥22 (Node 20 quebra
+          # vitest com: webidl.util.markAsUncloneable is not a function).
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -31,7 +33,10 @@ jobs:
             fleet_ws/scripts/health_check.py \
             fleet_ws/scripts/experiment_repeatability.py \
             fleet_ws/scripts/analyze_runs.py \
+            fleet_ws/scripts/cyclone_unicast.py \
             fleet_ws/scripts/robot_preflight.py \
+            backend/robot_link.py \
+            backend/robot_config.py \
             fleet_ws/src/fleet_orchestrator/fleet_orchestrator/main.py \
             fleet_ws/src/fleet_data_collector/fleet_data_collector/main.py
 
