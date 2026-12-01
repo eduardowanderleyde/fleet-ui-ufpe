@@ -6,18 +6,39 @@
 #
 # Uso:
 #   make robot-up-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
+#
+# CYCLONEDDS_URI / ROBOT_IP / PC_IP / ROBOT_PEERS / ROBOT_UNICAST vêm de
+# docker-compose.robot.yml (entrypoint gera o XML unicast). Ver
+# docs/ufpe/robo_real_unicast.md.
 
 x-humble-image: &humble-image
   image: fleet-ui:humble
 
+x-humble-env: &humble-env
+  ROS_DISTRO: humble
+  ROBOT_IP: ${ROBOT_IP:-}
+  PC_IP: ${PC_IP:-}
+  ROBOT_PEERS: ${ROBOT_PEERS:-}
+  ROBOT_UNICAST: ${ROBOT_UNICAST:-true}
+  ROBOT_DDS_UNICAST: ${ROBOT_DDS_UNICAST:-true}
+  ROBOT_DISABLE_MULTICAST: ${ROBOT_DISABLE_MULTICAST:-false}
+  CYCLONEDDS_URI: ${CYCLONEDDS_URI:-}
+
 services:
   sim:
     <<: *humble-image
+    environment:
+      <<: *humble-env
   fleet:
     <<: *humble-image
+    environment:
+      <<: *humble-env
   backend:
     <<: *humble-image
     environment:
-      ROS_DISTRO: humble
+      <<: *humble-env
   frontend:
     <<: *humble-image
+    environment:
+      <<: *humble-env
+

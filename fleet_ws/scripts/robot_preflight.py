@@ -13,7 +13,7 @@ cujas mensagens são iguais nas duas versões.
 
 Suporta ROBOT_NAMESPACE para TurtleBot4 com tópicos prefixados (ex.: /tb1/scan).
 Se ROBOT_IP estiver definido e CYCLONEDDS_URI apontar para um XML gerado,
-mostra que está usando peers unicast (multicast bloqueado na rede).
+mostra URI, interface e peers unicast (ver docs/ufpe/robo_real_unicast.md).
 
 Uso (dentro da imagem do fleet-ui):
   make robot-check [ROBOT_DOMAIN=0]
@@ -27,7 +27,13 @@ import statistics
 import sys
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional
+
+# cyclone_unicast.py vive no mesmo diretório (fleet_ws/scripts).
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
 
 
 def _get_namespace() -> str:
@@ -229,12 +235,17 @@ def run(listen_s: float, discovery_s: float, ignore_nodes: tuple = (), namespace
     # Dica quando só o próprio nó do fleet-ui aparece
     only_self = len(nodes) == 0 or (len(nodes) == 1 and "fleet" in nodes[0].lower())
     if only_self:
-        detail = ("nenhum nó do robô descoberto — possíveis causas:\n"
-                  "  • Humble (robô) ↔ Jazzy (PC): versões incompatíveis do DDS\n"
-                  "  • namespace errado: robô publica em /tb1/* mas ROBOT_NAMESPACE não está definido\n"
-                  "  • domínio ROS diferente (ROBOT_DOMAIN)\n"
-                  "  • robô desligado ou em outra rede\n"
-                  "  • multicast bloqueado (raro; use ROBOT_IP para unicast)")
+        detail = (
+            "nenhum nó do robô descoberto — possíveis causas:\n"
+            "  • o robô precisa do IP do PC como Peer em "
+            "/etc/turtlebot4/cyclonedds_rpi.xml "
+            "(unicast nos dois lados; ver docs/ufpe/robo_real_unicast.md)\n"
+            "  • imagem Jazzy no PC contra robô Humble (use make robot-*-humble)\n"
+            "  • namespace errado: robô publica em /tb1/* mas ROBOT_NAMESPACE não está definido\n"
+            "  • domínio ROS diferente (ROBOT_DOMAIN)\n"
+            "  • robô desligado ou em outra rede\n"
+            "  • ROBOT_IP ausente / ROBOT_UNICAST=false (multicast não chega ao PC no CIn)"
+        )
         checks.append(Check("nós descobertos", False, detail))
     else:
         checks.append(Check("nós descobertos", True,
@@ -286,23 +297,41 @@ def main() -> int:
     args = ap.parse_args()
     
     ns = args.namespace or _get_namespace()
-    domain = os.environ.get('ROS_DOMAIN_ID', '0')
+    domain = os.environ.get("ROS_DOMAIN_ID", "0")
     cyclone_uri = os.environ.get("CYCLONEDDS_URI", "")
     robot_ip = os.environ.get("ROBOT_IP", "")
-    
+    pc_ip = os.environ.get("PC_IP", "")
+    robot_peers = os.environ.get("ROBOT_PEERS", "")
+
     print(f"Checagem pré-voo (só leitura) — domínio {domain}")
     if ns:
         print(f"  namespace: /{ns} (tópicos: /{ns}/scan, /{ns}/odom, ...)")
-    if cyclone_uri:
-        print(f"  CYCLONEDDS_URI: {cyclone_uri[:60]}...")
     if robot_ip:
         print(f"  ROBOT_IP: {robot_ip}")
+    if pc_ip:
+        print(f"  PC_IP: {pc_ip}")
+    if robot_peers:
+        print(f"  ROBOT_PEERS: {robot_peers}")
+
+    if cyclone_uri:
+        print(f"  CYCLONEDDS_URI: {cyclone_uri}")
+        try:
+            import cyclone_unicast as cu
+            info = cu.describe_uri(cyclone_uri)
+            if info.get("interface"):
+                print(f"  Cyclone interface: {info['interface']}")
+            if info.get("peers"):
+                print(f"  Cyclone peers: {', '.join(info['peers'])}")
+        except Exception as exc:  # XML ausente / parse — só informativo
+            print(f"  (não foi possível ler o XML do Cyclone: {exc})")
+    elif robot_ip:
+        print("  CYCLONEDDS_URI: (não definido — unicast off ou entrypoint não gerou)")
     print()
-    
+
     print("⚠️  AVISO: Humble (robô) ↔ Jazzy (PC) não é oficialmente compatível.")
     print("   Se a checagem falhar, considere usar a imagem Humble no PC.")
-    print("   Ver docs/ufpe/robo_real.md para fallback e checklist.\n")
-    
+    print("   Unicast: docs/ufpe/robo_real_unicast.md | geral: docs/ufpe/robo_real.md\n")
+
     return report(run(args.listen_sec, args.discovery_sec, tuple(args.ignore_nodes), ns))
 
 

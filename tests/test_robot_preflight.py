@@ -54,6 +54,12 @@ class RobotPreflightRulesTests(unittest.TestCase):
         self.assertEqual(rp.robot_nodes(names, ("fleet_ui_bridge",)), ["turtlebot4_node"])
         self.assertEqual(rp.robot_nodes(["_ros2cli_daemon_0_abc"]), [])
 
+    def test_no_robot_hint_mentions_unicast_doc(self):
+        # O texto embutido em run() aponta o XML do robô e o guia unicast.
+        src = Path(rp.__file__).read_text(encoding="utf-8")
+        self.assertIn("robo_real_unicast.md", src)
+        self.assertIn("cyclonedds_rpi.xml", src)
+
     def test_report_exit_code_ignores_warnings(self):
         ok = [rp.Check("a", True, ""), rp.Check("b", False, "", warn_only=True)]
         self.assertEqual(rp.report(ok), 0)

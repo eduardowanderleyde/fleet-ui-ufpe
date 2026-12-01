@@ -89,25 +89,26 @@ def parse_preflight(output: str) -> list[dict]:
 def dds_env(ip: str, env: dict, ros_ws: str) -> dict:
     """Variáveis extras para achar o robô em `ip` por unicast (vazio se não se aplica).
 
-    Só com CycloneDDS, sem ROBOT_DDS_UNICAST=false, e sem um CYCLONEDDS_URI
-    escolhido à mão (o gerado pelo entrypoint pode ser trocado pelo do IP da tela).
+    Só com CycloneDDS, sem ROBOT_UNICAST=false (alias ROBOT_DDS_UNICAST), e sem
+    um CYCLONEDDS_URI escolhido à mão (o gerado pelo entrypoint pode ser
+    trocado pelo do IP da tela). PC_IP e ROBOT_PEERS do ambiente entram no XML.
     """
     if env.get("RMW_IMPLEMENTATION") != "rmw_cyclonedds_cpp":
-        return {}
-    if (env.get("ROBOT_DDS_UNICAST") or "true").strip().lower() in ("false", "0", "no"):
         return {}
     scripts = os.path.join(ros_ws, "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     import cyclone_unicast  # fleet_ws/scripts
 
+    if not cyclone_unicast.unicast_enabled(env):
+        return {}
     current = env.get("CYCLONEDDS_URI", "")
     if current and cyclone_unicast.DEFAULT_OUT not in current and "fleet_cyclonedds_robot" not in current:
         return {}
     out = f"/tmp/fleet_cyclonedds_robot_{ip}.xml"
-    xml = cyclone_unicast.build_xml(ip, cyclone_unicast.local_ip_for(ip))
-    with open(out, "w", encoding="utf-8") as fh:
-        fh.write(xml)
+    result = cyclone_unicast.write_from_env(env, out=out, robot_ip=ip)
+    if not result:
+        return {}
     return {"CYCLONEDDS_URI": f"file://{out}"}
 
 
