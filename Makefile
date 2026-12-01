@@ -23,7 +23,7 @@ CBSOFT_ENV = ROS_DOMAIN_ID=$(CBSOFT_DOMAIN) WORLD=cbsoft_open LOCALIZATION=amcl 
 	NAV2_DEFAULT_SERVER_TIMEOUT_MS=1000 NAV2_NAVFN_USE_ASTAR=true NAV2_CONTROLLER=$(NAV2_CONTROLLER) \
 	X_POSE=1.0216323137283325 Y_POSE=16.61626625061035 YAW=0.0
 
-.PHONY: docker-build docker-up docker-down docker-logs docker-shell docker-check cbsoft-up cbsoft-run cbsoft-csv cbsoft-analise robot-check robot-up robot-up-terminal robot-build-humble robot-check-humble robot-up-humble
+.PHONY: docker-build docker-up docker-down docker-logs docker-shell docker-check cbsoft-up cbsoft-run cbsoft-csv cbsoft-analise robot-check robot-up robot-up-terminal robot-build-humble robot-check-humble robot-up-humble robot-dds-diag-humble
 
 # Fuso local no container: o Timestamp_Legivel do CSV precisa casar com o
 # horário do celular (log do nRF Connect), que é local.
@@ -94,6 +94,8 @@ cbsoft-analise:
 #   (19/11/2026). O robô também precisa do IP do PC como peer: ver
 #   docs/ufpe/robo_real_unicast.md. ROBOT_UNICAST=false volta ao multicast.
 #   PC_IP força a interface; ROBOT_PEERS acrescenta peers (vírgula).
+#   ROBOT_DDS_MAX_MSG (padrão 1400B) / ROBOT_DDS_SMALL_MSG=false: evita
+#   fragmentação IP sobre Wi-Fi (campo 1/12/2026).
 #   make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
 ROBOT_DOMAIN ?= 0
 ROBOT_RMW ?= rmw_cyclonedds_cpp
@@ -105,6 +107,9 @@ ROBOT_UNICAST ?= true
 # Alias legado (mesmo efeito que ROBOT_UNICAST).
 ROBOT_DDS_UNICAST ?= $(ROBOT_UNICAST)
 ROBOT_DISABLE_MULTICAST ?= false
+ROBOT_DDS_SMALL_MSG ?= true
+ROBOT_DDS_MAX_MSG ?= 1400B
+ROBOT_DDS_DISCOVERY_SEC ?= 12
 
 robot-check:
 	$(COMPOSE) run --rm --no-deps \
@@ -117,6 +122,9 @@ robot-check:
 		-e ROBOT_UNICAST=$(ROBOT_UNICAST) \
 		-e ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
 		-e ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
+		-e ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) \
+		-e ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
+		-e ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
 		-e ROS_DISTRO=$(ROS_DISTRO) \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
@@ -146,6 +154,8 @@ ROBOT_ENV = ROS_DOMAIN_ID=$(ROBOT_DOMAIN) RMW_IMPLEMENTATION=$(ROBOT_RMW) TZ=$(T
 	PC_IP=$(PC_IP) ROBOT_PEERS=$(ROBOT_PEERS) \
 	ROBOT_UNICAST=$(ROBOT_UNICAST) ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
 	ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
+	ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
+	ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
 	ROBOT_NAMESPACE=$(ROBOT_NAMESPACE) ROS_DISTRO=$(ROS_DISTRO)
 ROBOT_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.robot.yml
 
@@ -181,12 +191,55 @@ robot-check-humble:
 		-e ROBOT_UNICAST=$(ROBOT_UNICAST) \
 		-e ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
 		-e ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
+		-e ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) \
+		-e ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
+		-e ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
 		-e ROS_DISTRO=humble \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/backend:/workspace/backend:ro \
 		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
 		-w /workspace/fleet_ws backend \
 		bash -c "source /opt/ros/humble/setup.bash && python3 scripts/robot_preflight.py"
+
+# Diagnóstico DDS no container Humble (XML unicast + tópicos/nós + rota).
+#   make robot-dds-diag-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
+robot-dds-diag-humble:
+	@test -n "$(ROBOT_IP)" || (echo "Defina ROBOT_IP=... (IP do robô)"; exit 2)
+	$(HUMBLE_COMPOSE) run --rm --no-deps \
+		-e ROS_DOMAIN_ID=$(ROBOT_DOMAIN) \
+		-e RMW_IMPLEMENTATION=$(ROBOT_RMW) \
+		-e ROBOT_NAMESPACE=$(ROBOT_NAMESPACE) \
+		-e ROBOT_IP=$(ROBOT_IP) \
+		-e PC_IP=$(PC_IP) \
+		-e ROBOT_PEERS=$(ROBOT_PEERS) \
+		-e ROBOT_UNICAST=$(ROBOT_UNICAST) \
+		-e ROBOT_DDS_UNICAST=$(ROBOT_DDS_UNICAST) \
+		-e ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
+		-e ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) \
+		-e ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
+		-e ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
+		-e ROS_DISTRO=humble \
+		-e TZ=$(TZ_LOCAL) \
+		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
+		-w /workspace/fleet_ws backend \
+		bash -c 'source /opt/ros/humble/setup.bash && \
+			echo "=== rede ===" && ip -4 addr && echo && \
+			echo "=== rota até ROBOT_IP=$(ROBOT_IP) ===" && ip route get "$(ROBOT_IP)" && echo && \
+			echo "=== CYCLONEDDS_URI=$${CYCLONEDDS_URI:-} ===" && \
+			if [ -n "$${CYCLONEDDS_URI:-}" ]; then \
+			  xml="$${CYCLONEDDS_URI#file://}"; \
+			  echo "=== XML ($$xml) ==="; cat "$$xml" 2>/dev/null || echo "(arquivo ausente)"; echo; \
+			fi && \
+			echo "=== ros2 topic list --no-daemon --spin-time 15 ===" && \
+			ros2 topic list --no-daemon --spin-time 15 && echo && \
+			echo "=== ros2 node list ===" && ros2 node list || true; echo && \
+			if command -v ddsperf >/dev/null 2>&1; then \
+			  echo "=== ddsperf sanity (2s) ==="; timeout 2 ddsperf sanity || true; \
+			elif command -v cyclonedds >/dev/null 2>&1; then \
+			  echo "=== cyclonedds ps ==="; cyclonedds ps || true; \
+			else \
+			  echo "=== ddsperf/cyclonedds CLI: não instalados nesta imagem ==="; \
+			fi'
 
 robot-up-humble:
 	mkdir -p fleet_ws/routes/default
