@@ -199,9 +199,11 @@ def discovery_failure_hints(robot_ip: str = "") -> str:
         "(ver docs/ufpe/robo_real_unicast.md)\n"
         "  • no XML do robô: <ParticipantIndex>auto</ParticipantIndex> e "
         "<MaxAutoParticipantIndex>100</MaxAutoParticipantIndex> dentro de <Discovery>\n"
-        "  • locators usb0 (192.168.186.x) anunciados pelo robô são inalcançáveis "
-        "pelo PC; o peer unicast Wi-Fi deve bastar — confira PC_IP na interface "
-        "certa (ex.: 192.168.50.x) e rode `make robot-dds-diag-humble`"
+        "  • locators usb0 (192.168.186.x) anunciados pelo robô: o XML do PC usa "
+        "DontRoute true (manual TurtleBot4); não remova usb0 no robô — confira "
+        "PC_IP na interface Wi-Fi (ex.: 192.168.50.x) e rode "
+        "`make robot-dds-diag-humble` (nstat IpReasmFails / ROBOT_DDS_TRACE=1 → "
+        "/tmp/cdds.log)"
     )
 
 
@@ -387,6 +389,11 @@ def main() -> int:
                 print(f"  Cyclone MaxMessageSize: {info['max_message_size']}")
             if info.get("fragment_size"):
                 print(f"  Cyclone FragmentSize: {info['fragment_size']}")
+            if info.get("dont_route") is not None:
+                print(f"  Cyclone DontRoute: {info['dont_route']}")
+            if info.get("trace_file"):
+                print(f"  Cyclone Trace: {info['trace_file']} "
+                      "(mesmo /tmp do host com network_mode: host)")
             _print_cyclone_xml(info.get("path"))
         except Exception as exc:  # XML ausente / parse — só informativo
             print(f"  (não foi possível ler o XML do Cyclone: {exc})")

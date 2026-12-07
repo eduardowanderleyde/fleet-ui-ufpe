@@ -14,8 +14,9 @@ definido e o middleware é o CycloneDDS.
 
 Campo (1/12/2026): tcpdump mostrou DDS unicast nos dois sentidos, mas SEDP/
 dados grandes (~8 KiB) fragmentados em IP sobre Wi-Fi e descoberta falhou.
-Por isso o XML do PC passa a limitar MaxMessageSize/FragmentSize abaixo do
-MTU (opt-out: ROBOT_DDS_SMALL_MSG=false).
+Por isso o XML do PC limita MaxMessageSize/FragmentSize abaixo do MTU
+(opt-out: ROBOT_DDS_SMALL_MSG=false) e seta DontRoute true (manual TurtleBot4
+/ Create3: locators usb0 192.168.186.x; opt-out ROBOT_DDS_DONTROUTE=false).
 
 O lado do robô é manual: o IP do PC tem de estar em <Peers> no
 /etc/turtlebot4/cyclonedds_rpi.xml (ver docs/ufpe/robo_real_unicast.md).
@@ -28,6 +29,8 @@ Variáveis de ambiente:
   ROBOT_DISABLE_MULTICAST  true → AllowMulticast false (padrão: multicast ligado)
   ROBOT_DDS_SMALL_MSG      false desliga MaxMessageSize/FragmentSize (padrão: ligado)
   ROBOT_DDS_MAX_MSG        MaxMessageSize (padrão: 1400B); FragmentSize fica 1300B
+  ROBOT_DDS_DONTROUTE      false desliga DontRoute (padrão: true — manual TB4)
+  ROBOT_DDS_TRACE          1/true → Tracing Verbosity fine em /tmp/cdds.log
   CYCLONEDDS_URI    se já estiver definido à mão, entrypoint/robot_link respeitam
 
 Uso:
@@ -59,6 +62,9 @@ MAX_PARTICIPANT_INDEX = 100
 # abaixo do MTU evitam fragmentação IP sobre Wi-Fi (teste de campo 1/12/2026).
 DEFAULT_MAX_MESSAGE_SIZE = "1400B"
 DEFAULT_FRAGMENT_SIZE = "1300B"
+# Com network_mode: host o /tmp do container é o /tmp do host — o time lê
+# /tmp/cdds.log no PC após ROBOT_DDS_TRACE=1.
+DEFAULT_TRACE_FILE = "/tmp/cdds.log"
 
 _FALSEY = frozenset({"false", "0", "no", "off"})
 _TRUTHY = frozenset({"true", "1", "yes", "on"})
@@ -118,6 +124,21 @@ def small_msg_enabled(env: Optional[dict] = None) -> bool:
     if raw in _FALSEY:
         return False
     return True
+
+
+def dont_route_enabled(env: Optional[dict] = None) -> bool:
+    """Padrão ligado (manual TB4/Create3); ROBOT_DDS_DONTROUTE=false desliga."""
+    env = env if env is not None else os.environ
+    raw = (env.get("ROBOT_DDS_DONTROUTE") or "").strip().lower()
+    if raw in _FALSEY:
+        return False
+    return True
+
+
+def trace_enabled(env: Optional[dict] = None) -> bool:
+    """Opt-in: ROBOT_DDS_TRACE=1/true adiciona Tracing fine → /tmp/cdds.log."""
+    env = env if env is not None else os.environ
+    return (env.get("ROBOT_DDS_TRACE") or "").strip().lower() in _TRUTHY
 
 
 def max_message_size(env: Optional[dict] = None) -> str:
@@ -194,6 +215,9 @@ def build_xml(
     small_msg: bool = True,
     max_msg: str = DEFAULT_MAX_MESSAGE_SIZE,
     fragment_size: Optional[str] = None,
+    dont_route: bool = True,
+    trace: bool = False,
+    trace_file: str = DEFAULT_TRACE_FILE,
 ) -> str:
     """XML do Cyclone: interface do PC (se conhecida), peers e índice automático.
 
@@ -203,12 +227,11 @@ def build_xml(
     Com small_msg=True (padrão), limita MaxMessageSize/FragmentSize para caber
     no MTU e evitar fragmentação IP sobre Wi-Fi (Cyclone 0.10 / Humble).
 
-    Locators do usb0 do robô (ex.: 192.168.186.x): o Cyclone tenta cada locator
-    anunciado; os inalcançáveis falham e a comunicação segue pelo peer unicast
-    Wi-Fi listado em <Peers>. Não há IgnoreUnreachableLocators no schema 0.10.
-    Fixar General/Interfaces no PC_IP evita o PC anunciar a interface errada
-    (ex.: 192.168.158.x). DontRoute não é setado (default false é o seguro no
-    Humble; o manual TurtleBot usa DontRoute só em cenários Create3 específicos).
+    DontRoute true (padrão, manual TurtleBot4 Simple Discovery / Create3): o
+    robô anuncia locators usb0 (192.168.186.x) inalcançáveis do PC; DontRoute
+    evita que o kernel roteie mal esses pacotes. Opt-out: ROBOT_DDS_DONTROUTE=false.
+    Fixar General/Interfaces no PC_IP evita o PC anunciar outra NIC
+    (ex.: 192.168.158.x). NÃO remova usb0 no XML do robô.
     """
     peers: List[str] = [_normalize_ip(robot_ip)]
     for peer in extra_peers or ():
@@ -222,6 +245,8 @@ def build_xml(
         general_parts.append(
             f'<Interfaces><NetworkInterface address="{local_ip}"/></Interfaces>'
         )
+    if dont_route:
+        general_parts.append("<DontRoute>true</DontRoute>")
     if disable_multicast:
         general_parts.append("<AllowMulticast>false</AllowMulticast>")
     if small_msg:
@@ -235,6 +260,14 @@ def build_xml(
     general = f"<General>{''.join(general_parts)}</General>" if general_parts else ""
 
     peer_xml = "".join(f'<Peer address="{p}"/>' for p in peers)
+    tracing = ""
+    if trace:
+        tracing = (
+            "<Tracing>"
+            "<Verbosity>fine</Verbosity>"
+            f"<OutputFile>{trace_file}</OutputFile>"
+            "</Tracing>"
+        )
     return (
         "<CycloneDDS><Domain>"
         f"{general}"
@@ -243,6 +276,7 @@ def build_xml(
         "<ParticipantIndex>auto</ParticipantIndex>"
         f"<MaxAutoParticipantIndex>{MAX_PARTICIPANT_INDEX}</MaxAutoParticipantIndex>"
         "</Discovery>"
+        f"{tracing}"
         "</Domain></CycloneDDS>\n"
     )
 
@@ -256,6 +290,8 @@ def write_xml(
     disable_multicast: bool = False,
     small_msg: bool = True,
     max_msg: str = DEFAULT_MAX_MESSAGE_SIZE,
+    dont_route: bool = True,
+    trace: bool = False,
 ) -> Tuple[str, Optional[str], List[str]]:
     """Escreve o XML e devolve (caminho, interface, peers)."""
     local = local_ip_for(robot_ip, pc_ip)
@@ -272,6 +308,8 @@ def write_xml(
             disable_multicast=disable_multicast,
             small_msg=small_msg,
             max_msg=max_msg,
+            dont_route=dont_route,
+            trace=trace,
         ),
         encoding="utf-8",
     )
@@ -298,11 +336,13 @@ def write_from_env(
         disable_multicast=multicast_disabled(env),
         small_msg=small_msg_enabled(env),
         max_msg=max_message_size(env),
+        dont_route=dont_route_enabled(env),
+        trace=trace_enabled(env),
     )
 
 
 def describe_uri(uri: str) -> dict:
-    """Extrai interface, peers e tamanhos de um CYCLONEDDS_URI=file://..."""
+    """Extrai interface, peers, tamanhos, DontRoute e tracing de CYCLONEDDS_URI."""
     info = {
         "uri": uri,
         "interface": None,
@@ -310,6 +350,8 @@ def describe_uri(uri: str) -> dict:
         "path": None,
         "max_message_size": None,
         "fragment_size": None,
+        "dont_route": None,
+        "trace_file": None,
     }
     path = uri
     if path.startswith("file://"):
@@ -330,6 +372,12 @@ def describe_uri(uri: str) -> dict:
     frag = root.find("Domain/General/FragmentSize")
     if frag is not None and frag.text:
         info["fragment_size"] = frag.text.strip()
+    dont = root.find("Domain/General/DontRoute")
+    if dont is not None and dont.text:
+        info["dont_route"] = dont.text.strip().lower() == "true"
+    trace_out = root.find("Domain/Tracing/OutputFile")
+    if trace_out is not None and trace_out.text:
+        info["trace_file"] = trace_out.text.strip()
     info["peers"] = [
         p.get("address")
         for p in root.findall("Domain/Discovery/Peers/Peer")
@@ -350,6 +398,10 @@ def main(argv: Optional[list] = None) -> int:
                     help="seta AllowMulticast false (opt-in)")
     ap.add_argument("--no-small-msg", action="store_true",
                     help="não seta MaxMessageSize/FragmentSize (equiv. ROBOT_DDS_SMALL_MSG=false)")
+    ap.add_argument("--no-dont-route", action="store_true",
+                    help="não seta DontRoute (equiv. ROBOT_DDS_DONTROUTE=false)")
+    ap.add_argument("--trace", action="store_true",
+                    help="Tracing fine → /tmp/cdds.log (equiv. ROBOT_DDS_TRACE=1)")
     ap.add_argument("--max-msg", default=None,
                     help=f"MaxMessageSize (padrão: {DEFAULT_MAX_MESSAGE_SIZE} ou ROBOT_DDS_MAX_MSG)")
     ap.add_argument("--print", action="store_true", help="só mostra o XML, sem gravar")
@@ -385,11 +437,15 @@ def main(argv: Optional[list] = None) -> int:
 
     disable_mc = args.disable_multicast or multicast_disabled()
     use_small = (not args.no_small_msg) and small_msg_enabled()
+    use_dont_route = (not args.no_dont_route) and dont_route_enabled()
+    use_trace = args.trace or trace_enabled()
     xml = build_xml(
         robot_ip, local_ip, extra,
         disable_multicast=disable_mc,
         small_msg=use_small,
         max_msg=max_msg,
+        dont_route=use_dont_route,
+        trace=use_trace,
     )
     if args.print:
         sys.stdout.write(xml)
@@ -399,7 +455,10 @@ def main(argv: Optional[list] = None) -> int:
     peers = [_normalize_ip(robot_ip)] + [p for p in extra if p != _normalize_ip(robot_ip)]
     where = local_ip or "interface escolhida pelo Cyclone (PC ainda sem rota até o robô)"
     sizes = f", MaxMessageSize {max_msg}" if use_small else ", small-msg off"
-    print(f"[cyclone_unicast] peers {', '.join(peers)}, PC {where}{sizes}", file=sys.stderr)
+    route = ", DontRoute true" if use_dont_route else ", DontRoute off"
+    tracing = f", Trace {DEFAULT_TRACE_FILE}" if use_trace else ""
+    print(f"[cyclone_unicast] peers {', '.join(peers)}, PC {where}{sizes}{route}{tracing}",
+          file=sys.stderr)
     print(args.out)
     return 0
 

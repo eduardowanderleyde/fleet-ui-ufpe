@@ -71,7 +71,9 @@ class RobotPreflightRulesTests(unittest.TestCase):
         self.assertIn("fragmentação IP", hint)
         self.assertIn("MaxMessageSize", hint)
         self.assertIn("ParticipantIndex", hint)
+        self.assertIn("DontRoute", hint)
         self.assertIn("robot-dds-diag-humble", hint)
+        self.assertIn("/tmp/cdds.log", hint)
 
     def test_discovery_wait_sec_defaults_and_env(self):
         self.assertEqual(rp.discovery_wait_sec({}), rp.DEFAULT_DISCOVERY_SEC)

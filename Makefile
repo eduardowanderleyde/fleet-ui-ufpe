@@ -96,6 +96,8 @@ cbsoft-analise:
 #   PC_IP força a interface; ROBOT_PEERS acrescenta peers (vírgula).
 #   ROBOT_DDS_MAX_MSG (padrão 1400B) / ROBOT_DDS_SMALL_MSG=false: evita
 #   fragmentação IP sobre Wi-Fi (campo 1/12/2026).
+#   ROBOT_DDS_DONTROUTE=false desliga DontRoute (padrão true — manual TB4).
+#   ROBOT_DDS_TRACE=1 grava /tmp/cdds.log (visível no host com network_mode host).
 #   make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
 ROBOT_DOMAIN ?= 0
 ROBOT_RMW ?= rmw_cyclonedds_cpp
@@ -110,6 +112,8 @@ ROBOT_DISABLE_MULTICAST ?= false
 ROBOT_DDS_SMALL_MSG ?= true
 ROBOT_DDS_MAX_MSG ?= 1400B
 ROBOT_DDS_DISCOVERY_SEC ?= 12
+ROBOT_DDS_DONTROUTE ?= true
+ROBOT_DDS_TRACE ?= 0
 
 robot-check:
 	$(COMPOSE) run --rm --no-deps \
@@ -125,6 +129,8 @@ robot-check:
 		-e ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) \
 		-e ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
 		-e ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
+		-e ROBOT_DDS_DONTROUTE=$(ROBOT_DDS_DONTROUTE) \
+		-e ROBOT_DDS_TRACE=$(ROBOT_DDS_TRACE) \
 		-e ROS_DISTRO=$(ROS_DISTRO) \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
@@ -156,6 +162,7 @@ ROBOT_ENV = ROS_DOMAIN_ID=$(ROBOT_DOMAIN) RMW_IMPLEMENTATION=$(ROBOT_RMW) TZ=$(T
 	ROBOT_DISABLE_MULTICAST=$(ROBOT_DISABLE_MULTICAST) \
 	ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
 	ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
+	ROBOT_DDS_DONTROUTE=$(ROBOT_DDS_DONTROUTE) ROBOT_DDS_TRACE=$(ROBOT_DDS_TRACE) \
 	ROBOT_NAMESPACE=$(ROBOT_NAMESPACE) ROS_DISTRO=$(ROS_DISTRO)
 ROBOT_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.robot.yml
 
@@ -194,6 +201,8 @@ robot-check-humble:
 		-e ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) \
 		-e ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
 		-e ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
+		-e ROBOT_DDS_DONTROUTE=$(ROBOT_DDS_DONTROUTE) \
+		-e ROBOT_DDS_TRACE=$(ROBOT_DDS_TRACE) \
 		-e ROS_DISTRO=humble \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/backend:/workspace/backend:ro \
@@ -201,10 +210,15 @@ robot-check-humble:
 		-w /workspace/fleet_ws backend \
 		bash -c "source /opt/ros/humble/setup.bash && python3 scripts/robot_preflight.py"
 
-# Diagnóstico DDS no container Humble (XML unicast + tópicos/nós + rota).
+# Diagnóstico DDS no container Humble (XML unicast + tópicos/nós + rota + nstat).
 #   make robot-dds-diag-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
+# Com trace: make robot-dds-diag-humble ... ROBOT_DDS_TRACE=1  → /tmp/cdds.log no host
 robot-dds-diag-humble:
 	@test -n "$(ROBOT_IP)" || (echo "Defina ROBOT_IP=... (IP do robô)"; exit 2)
+	@echo "=== host: sysctl rp_filter / rmem_max ==="
+	@sysctl net.ipv4.conf.all.rp_filter net.core.rmem_max 2>/dev/null || echo "(sysctl indisponível)"
+	@echo "=== host: nstat ANTES (IpReasm*/IpFrag*) ==="
+	@nstat -az IpReasmFails IpReasmReqds IpReasmOKs IpFragOKs IpFragCreates 2>/dev/null || echo "(nstat indisponível — ok)"
 	$(HUMBLE_COMPOSE) run --rm --no-deps \
 		-e ROS_DOMAIN_ID=$(ROBOT_DOMAIN) \
 		-e RMW_IMPLEMENTATION=$(ROBOT_RMW) \
@@ -218,11 +232,15 @@ robot-dds-diag-humble:
 		-e ROBOT_DDS_SMALL_MSG=$(ROBOT_DDS_SMALL_MSG) \
 		-e ROBOT_DDS_MAX_MSG=$(ROBOT_DDS_MAX_MSG) \
 		-e ROBOT_DDS_DISCOVERY_SEC=$(ROBOT_DDS_DISCOVERY_SEC) \
+		-e ROBOT_DDS_DONTROUTE=$(ROBOT_DDS_DONTROUTE) \
+		-e ROBOT_DDS_TRACE=$(ROBOT_DDS_TRACE) \
 		-e ROS_DISTRO=humble \
 		-e TZ=$(TZ_LOCAL) \
 		-v $(CURDIR)/fleet_ws/scripts:/workspace/fleet_ws/scripts:ro \
 		-w /workspace/fleet_ws backend \
 		bash -c 'source /opt/ros/humble/setup.bash && \
+			echo "=== env (RMW|CYCLONEDDS|ROS_DOMAIN|ROS_LOCALHOST|ROS_DISCOVERY) ===" && \
+			printenv | grep -E "^(RMW|CYCLONEDDS|ROS_DOMAIN|ROS_LOCALHOST|ROS_DISCOVERY)" | sort || true; echo && \
 			echo "=== rede ===" && ip -4 addr && echo && \
 			echo "=== rota até ROBOT_IP=$(ROBOT_IP) ===" && ip route get "$(ROBOT_IP)" && echo && \
 			echo "=== CYCLONEDDS_URI=$${CYCLONEDDS_URI:-} ===" && \
@@ -230,16 +248,26 @@ robot-dds-diag-humble:
 			  xml="$${CYCLONEDDS_URI#file://}"; \
 			  echo "=== XML ($$xml) ==="; cat "$$xml" 2>/dev/null || echo "(arquivo ausente)"; echo; \
 			fi && \
+			if [ "$${ROBOT_DDS_TRACE:-0}" = "1" ] || [ "$${ROBOT_DDS_TRACE:-}" = "true" ]; then \
+			  echo "=== Cyclone Trace → /tmp/cdds.log (mesmo /tmp do host com network_mode: host) ==="; \
+			fi && \
 			echo "=== ros2 topic list --no-daemon --spin-time 15 ===" && \
 			ros2 topic list --no-daemon --spin-time 15 && echo && \
 			echo "=== ros2 node list ===" && ros2 node list || true; echo && \
 			if command -v ddsperf >/dev/null 2>&1; then \
 			  echo "=== ddsperf sanity (2s) ==="; timeout 2 ddsperf sanity || true; \
+			  echo "(opcional ping/pong: numactl/ssh no robô → ddsperf pong; no PC → ddsperf ping)"; \
 			elif command -v cyclonedds >/dev/null 2>&1; then \
 			  echo "=== cyclonedds ps ==="; cyclonedds ps || true; \
 			else \
 			  echo "=== ddsperf/cyclonedds CLI: não instalados nesta imagem ==="; \
 			fi'
+	@echo "=== host: nstat DEPOIS (IpReasm*/IpFrag*) — IpReasmFails crescendo = fragmentação ==="
+	@nstat -az IpReasmFails IpReasmReqds IpReasmOKs IpFragOKs IpFragCreates 2>/dev/null || echo "(nstat indisponível — ok)"
+	@if [ "$(ROBOT_DDS_TRACE)" = "1" ] || [ "$(ROBOT_DDS_TRACE)" = "true" ]; then \
+		echo "=== host: cauda /tmp/cdds.log (se gerado) ==="; \
+		tail -n 40 /tmp/cdds.log 2>/dev/null || echo "(ainda sem /tmp/cdds.log)"; \
+	fi
 
 robot-up-humble:
 	mkdir -p fleet_ws/routes/default

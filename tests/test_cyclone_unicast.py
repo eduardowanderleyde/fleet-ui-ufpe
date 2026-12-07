@@ -32,9 +32,12 @@ class BuildXmlTests(unittest.TestCase):
         self.assertEqual(domain.find("Discovery/MaxAutoParticipantIndex").text, "100")
         # Multicast continua no padrão do Cyclone (não força AllowMulticast).
         self.assertIsNone(domain.find("General/AllowMulticast"))
+        # Manual TB4/Create3: DontRoute true (locators usb0).
+        self.assertEqual(domain.find("General/DontRoute").text, "true")
         # Anti-fragmentação Wi-Fi (campo 1/12/2026): Cyclone 0.10 / Humble.
         self.assertEqual(domain.find("General/MaxMessageSize").text, "1400B")
         self.assertEqual(domain.find("General/FragmentSize").text, "1300B")
+        self.assertIsNone(domain.find("Tracing"))
 
     def test_extra_peers_and_pc_override(self):
         root = ET.fromstring(cu.build_xml(
@@ -53,8 +56,19 @@ class BuildXmlTests(unittest.TestCase):
         root = ET.fromstring(cu.build_xml("192.168.50.11", "192.168.50.102", small_msg=False))
         self.assertIsNone(root.find("Domain/General/MaxMessageSize"))
         self.assertIsNone(root.find("Domain/General/FragmentSize"))
+        self.assertEqual(root.find("Domain/General/DontRoute").text, "true")
         self.assertEqual(root.find("Domain/General/Interfaces/NetworkInterface").get("address"),
                          "192.168.50.102")
+
+    def test_dont_route_opt_out(self):
+        root = ET.fromstring(cu.build_xml("192.168.50.11", "192.168.50.103", dont_route=False))
+        self.assertIsNone(root.find("Domain/General/DontRoute"))
+        self.assertEqual(root.find("Domain/General/MaxMessageSize").text, "1400B")
+
+    def test_trace_opt_in(self):
+        root = ET.fromstring(cu.build_xml("192.168.50.11", "192.168.50.103", trace=True))
+        self.assertEqual(root.find("Domain/Tracing/Verbosity").text, "fine")
+        self.assertEqual(root.find("Domain/Tracing/OutputFile").text, "/tmp/cdds.log")
 
     def test_custom_max_msg_shrinks_fragment(self):
         root = ET.fromstring(cu.build_xml(
@@ -73,15 +87,21 @@ class BuildXmlTests(unittest.TestCase):
         self.assertTrue(cu.small_msg_enabled({}))
         self.assertFalse(cu.small_msg_enabled({"ROBOT_DDS_SMALL_MSG": "false"}))
         self.assertEqual(cu.max_message_size({"ROBOT_DDS_MAX_MSG": "1200"}), "1200B")
+        self.assertTrue(cu.dont_route_enabled({}))
+        self.assertFalse(cu.dont_route_enabled({"ROBOT_DDS_DONTROUTE": "false"}))
+        self.assertFalse(cu.trace_enabled({}))
+        self.assertTrue(cu.trace_enabled({"ROBOT_DDS_TRACE": "1"}))
 
-    def test_without_local_ip_still_has_small_msg_general(self):
+    def test_without_local_ip_still_has_small_msg_and_dont_route(self):
         root = ET.fromstring(cu.build_xml("192.168.50.11", None))
         self.assertIsNone(root.find("Domain/General/Interfaces"))
+        self.assertEqual(root.find("Domain/General/DontRoute").text, "true")
         self.assertEqual(root.find("Domain/General/MaxMessageSize").text, "1400B")
         self.assertEqual(root.find("Domain/Discovery/Peers/Peer").get("address"), "192.168.50.11")
 
-    def test_without_local_ip_and_small_msg_off_omits_general(self):
-        root = ET.fromstring(cu.build_xml("192.168.50.11", None, small_msg=False))
+    def test_without_local_ip_and_all_opts_off_omits_general(self):
+        root = ET.fromstring(cu.build_xml(
+            "192.168.50.11", None, small_msg=False, dont_route=False))
         self.assertIsNone(root.find("Domain/General"))
         self.assertEqual(root.find("Domain/Discovery/Peers/Peer").get("address"), "192.168.50.11")
 
@@ -147,12 +167,14 @@ class BuildXmlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "c.xml")
             Path(path).write_text(cu.build_xml("192.168.50.11", "192.168.50.102",
-                                               ["192.168.50.20"]), encoding="utf-8")
+                                               ["192.168.50.20"], trace=True), encoding="utf-8")
             info = cu.describe_uri(f"file://{path}")
             self.assertEqual(info["interface"], "192.168.50.102")
             self.assertEqual(info["peers"], ["192.168.50.11", "192.168.50.20"])
             self.assertEqual(info["max_message_size"], "1400B")
             self.assertEqual(info["fragment_size"], "1300B")
+            self.assertTrue(info["dont_route"])
+            self.assertEqual(info["trace_file"], "/tmp/cdds.log")
 
     def test_write_from_env_respects_small_msg_and_max_msg(self):
         with tempfile.TemporaryDirectory() as d:
@@ -165,16 +187,23 @@ class BuildXmlTests(unittest.TestCase):
             text = Path(out).read_text()
             self.assertIn("<MaxMessageSize>1400B</MaxMessageSize>", text)
             self.assertIn("<FragmentSize>1300B</FragmentSize>", text)
+            self.assertIn("<DontRoute>true</DontRoute>", text)
             self.assertIn('NetworkInterface address="192.168.50.103"', text)
+            self.assertNotIn("<Tracing>", text)
 
             out2 = os.path.join(d, "c2.xml")
             cu.write_from_env({
                 "ROBOT_IP": "192.168.50.11",
                 "PC_IP": "192.168.50.103",
                 "ROBOT_DDS_SMALL_MSG": "false",
+                "ROBOT_DDS_DONTROUTE": "false",
+                "ROBOT_DDS_TRACE": "1",
             }, out=out2)
             text2 = Path(out2).read_text()
             self.assertNotIn("MaxMessageSize", text2)
+            self.assertNotIn("DontRoute", text2)
+            self.assertIn("<Verbosity>fine</Verbosity>", text2)
+            self.assertIn("/tmp/cdds.log", text2)
             self.assertIn('NetworkInterface address="192.168.50.103"', text2)
 
 
@@ -229,6 +258,7 @@ class EntrypointTests(unittest.TestCase):
         self.assertIn('Peer address="192.168.50.20"', text)
         self.assertIn("<MaxMessageSize>1400B</MaxMessageSize>", text)
         self.assertIn("<FragmentSize>1300B</FragmentSize>", text)
+        self.assertIn("<DontRoute>true</DontRoute>", text)
 
     def test_max_msg_env_reaches_the_xml(self):
         uri = self.run_entrypoint({
@@ -239,7 +269,21 @@ class EntrypointTests(unittest.TestCase):
         })
         text = Path(uri.removeprefix("file://")).read_text()
         self.assertIn("<MaxMessageSize>1400B</MaxMessageSize>", text)
+        self.assertIn("<DontRoute>true</DontRoute>", text)
         self.assertIn('NetworkInterface address="192.168.50.103"', text)
+
+    def test_dontroute_and_trace_env_reach_the_xml(self):
+        uri = self.run_entrypoint({
+            "ROBOT_IP": "192.168.50.11",
+            "PC_IP": "192.168.50.103",
+            "ROBOT_DDS_DONTROUTE": "false",
+            "ROBOT_DDS_TRACE": "1",
+            "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp",
+        })
+        text = Path(uri.removeprefix("file://")).read_text()
+        self.assertNotIn("DontRoute", text)
+        self.assertIn("<Verbosity>fine</Verbosity>", text)
+        self.assertIn("/tmp/cdds.log", text)
 
 
 class RobotLinkDdsEnvTests(unittest.TestCase):

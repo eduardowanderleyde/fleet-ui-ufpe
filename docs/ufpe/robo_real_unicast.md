@@ -50,16 +50,18 @@ O robô já usa `CYCLONEDDS_URI=/etc/turtlebot4/cyclonedds_rpi.xml` (interfaces
 `usb0` da base Create3 e `wlan0`). **Não apague** essas interfaces — só
 acrescentar Peers e, se necessário, os limites de tamanho de mensagem.
 
-### Locators usb0 e interface do PC
+### Locators usb0, DontRoute e interface do PC
 
-O robô anuncia locators em `usb0` (ex.: `192.168.186.x`) e `wlan0`. O Cyclone
-0.10 **não** tem `IgnoreUnreachableLocators`; locators inalcançáveis simplesmente
-falham e a comunicação segue pelos que respondem (o peer unicast Wi-Fi). No PC
-é essencial fixar `General/Interfaces` no `PC_IP` da rede do robô (ex.:
-`192.168.50.103` em `wlp0s20f3`), para não anunciar outra interface (ex.:
-`192.168.158.x`). `DontRoute` permanece no default (`false`) — o seguro no
-Humble; só use o `DontRoute` do manual TurtleBot se precisar enxergar o Create3
-nessa topologia específica.
+O robô anuncia locators em `usb0` (ex.: `192.168.186.x`) e `wlan0`. **Não
+remova `usb0`** no XML do robô — a base Create3 depende dele. O manual
+TurtleBot 4 ([Simple Discovery](https://turtlebot.github.io/turtlebot4-user-manual/setup/simple_discovery.html))
+pede `<DontRoute>true</DontRoute>` no XML do **PC**, justamente porque esses
+locators usb0 são inalcançáveis da Wi-Fi do notebook. O Fleet-UI gera
+`DontRoute true` por padrão (`ROBOT_DDS_DONTROUTE=false` desliga).
+
+No PC também é essencial fixar `General/Interfaces` no `PC_IP` da rede do robô
+(ex.: `192.168.50.103` em `wlp0s20f3`), para não anunciar outra NIC (ex.:
+`192.168.158.x`).
 
 ## Lado do PC (automático)
 
@@ -69,13 +71,13 @@ todos os processos do modo robô (`robot-check-humble`, `robot-up-humble`,
 `robot-up-humble-terminal`, `robot-dds-diag-humble`, subprocessos do
 `robot_link`: mapa, AMCL, Nav2, orquestrador, rosbag).
 
-XML equivalente ao gerado hoje (PC `192.168.50.103`, robô `192.168.50.11`,
-limites anti-fragmentação ligados):
+XML equivalente ao gerado hoje (PC `192.168.50.103`, robô `192.168.50.11`):
 
 ```xml
 <CycloneDDS><Domain>
   <General>
     <Interfaces><NetworkInterface address="192.168.50.103"/></Interfaces>
+    <DontRoute>true</DontRoute>
     <MaxMessageSize>1400B</MaxMessageSize>
     <FragmentSize>1300B</FragmentSize>
   </General>
@@ -88,8 +90,20 @@ limites anti-fragmentação ligados):
 ```
 
 O multicast **permanece ligado** por padrão (não setamos `AllowMulticast false`).
-`MaxMessageSize` / `FragmentSize` usam nomes do Cyclone **0.10 / Humble**
-(`General/MaxMessageSize`, `General/FragmentSize`).
+`MaxMessageSize` / `FragmentSize` / `DontRoute` usam nomes do Cyclone
+**0.10 / Humble**.
+
+Com `ROBOT_DDS_TRACE=1`, o XML ganha ainda:
+
+```xml
+  <Tracing>
+    <Verbosity>fine</Verbosity>
+    <OutputFile>/tmp/cdds.log</OutputFile>
+  </Tracing>
+```
+
+Com `network_mode: host`, `/tmp/cdds.log` é o **mesmo arquivo no host** — leia
+no PC com `tail -f /tmp/cdds.log` (não precisa montar volume extra).
 
 ### Variáveis de ambiente
 
@@ -103,6 +117,8 @@ O multicast **permanece ligado** por padrão (não setamos `AllowMulticast false
 | `ROBOT_DISABLE_MULTICAST` | `true` → opt-in: `AllowMulticast false` |
 | `ROBOT_DDS_SMALL_MSG` | `false` desliga `MaxMessageSize`/`FragmentSize` (padrão: ligado) |
 | `ROBOT_DDS_MAX_MSG` | `MaxMessageSize` (padrão: `1400B`); `FragmentSize` fica `1300B` |
+| `ROBOT_DDS_DONTROUTE` | `false` desliga `DontRoute` (padrão: `true`, manual TB4) |
+| `ROBOT_DDS_TRACE` | `1`/`true` → Tracing fine em `/tmp/cdds.log` (host) |
 | `ROBOT_DDS_DISCOVERY_SEC` | Espera de descoberta no preflight (padrão: `12`) |
 | `CYCLONEDDS_URI` | Se já estiver definido à mão, o entrypoint **não** sobrescreve |
 
@@ -198,6 +214,8 @@ nos dois lados, **mas** `ros2 topic list` no PC sem `/tb1/*` e preflight
    ```bash
    sudo tcpdump -ni wlp0s20f3 host 192.168.50.11 and udp
    make robot-dds-diag-humble ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
+   # com log Cyclone (lê /tmp/cdds.log no host depois):
+   make robot-dds-diag-humble ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103 ROBOT_DDS_TRACE=1
    ```
 
 2. Padrão observado no lab:
@@ -205,14 +223,49 @@ nos dois lados, **mas** `ros2 topic list` no PC sem `/tb1/*` e preflight
    - PC → robô: UDP 7410..7432 (pares pares = ParticipantIndex)
    - datagramas UDP grandes (~8 KiB) com **fragmentação IP** no Wi-Fi
 
-3. Mitigação:
-   - PC: já gera `MaxMessageSize 1400B` / `FragmentSize 1300B` (opt-out
+3. Mitigação no **PC** (automática no XML gerado):
+   - `DontRoute true` (manual TB4 — locators usb0 `192.168.186.x`; opt-out
+     `ROBOT_DDS_DONTROUTE=false`)
+   - `MaxMessageSize 1400B` / `FragmentSize 1300B` (opt-out
      `ROBOT_DDS_SMALL_MSG=false`)
-   - robô: acrescente o mesmo snippet em `<General>` (com backup)
-   - confira `PC_IP` na interface Wi-Fi correta (não use o IP de outra NIC)
-   - `ParticipantIndex auto` + `MaxAutoParticipantIndex 100` no XML do robô
+   - `PC_IP` na interface Wi-Fi correta (não use o IP de outra NIC)
 
-4. Comandos úteis no PC:
+4. Mitigação no **robô** (manual, **com backup**; **não remova `usb0`**):
+
+   Dentro de `<General>`:
+
+   ```xml
+   <MaxMessageSize>1400B</MaxMessageSize>
+   <FragmentSize>1300B</FragmentSize>
+   ```
+
+   Dentro de `<Discovery>`:
+
+   ```xml
+   <Peers>
+     <Peer address="PC_IP"/>
+   </Peers>
+   <ParticipantIndex>auto</ParticipantIndex>
+   <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
+   ```
+
+5. Interpretar `nstat` (o `make robot-dds-diag-humble` imprime antes/depois):
+   - `IpReasmFails` **crescendo** durante o `ros2 topic list` → fragmentação IP
+     confirmada (perda de fragmentos sobre Wi-Fi)
+   - `IpReasmReqds` / `IpReasmOKs` altos também apontam reassembly
+   - se `nstat` não existir no host, o target só avisa e segue
+
+6. Trace Cyclone (`ROBOT_DDS_TRACE=1`):
+   - XML com `<Tracing><Verbosity>fine</Verbosity><OutputFile>/tmp/cdds.log</OutputFile>`
+   - caminho no host: **`/tmp/cdds.log`** (`network_mode: host`)
+   - `tail -f /tmp/cdds.log` enquanto roda o diag / preflight
+
+7. Opcional `ddsperf` ping/pong (se instalado nos dois lados):
+   - no robô: `ddsperf pong`
+   - no PC (mesmo `CYCLONEDDS_URI`): `ddsperf ping`
+   - falha de ping com unicast+DontRoute ok no XML reforça problema de rede/MTU
+
+8. Comandos úteis no PC:
 
    ```bash
    make robot-dds-diag-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
@@ -234,6 +287,7 @@ nos dois lados, **mas** `ros2 topic list` no PC sem `/tb1/*` e preflight
 git fetch origin && git checkout <branch-ou-main>
 make robot-build-humble
 make robot-dds-diag-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
+make robot-dds-diag-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103 ROBOT_DDS_TRACE=1
 make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
 make robot-up-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
 ```
