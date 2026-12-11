@@ -60,6 +60,27 @@ class RobotPreflightRulesTests(unittest.TestCase):
         self.assertIn("robo_real_unicast.md", src)
         self.assertIn("cyclonedds_rpi.xml", src)
 
+    def test_discovery_failure_hints_without_robot_ip(self):
+        hint = rp.discovery_failure_hints("")
+        self.assertIn("robo_real_unicast.md", hint)
+        self.assertIn("cyclonedds_rpi.xml", hint)
+        self.assertNotIn("fragmentação IP", hint)
+
+    def test_discovery_failure_hints_with_robot_ip(self):
+        hint = rp.discovery_failure_hints("192.168.50.11")
+        self.assertIn("fragmentação IP", hint)
+        self.assertIn("MaxMessageSize", hint)
+        self.assertIn("ParticipantIndex", hint)
+        self.assertIn("DontRoute", hint)
+        self.assertIn("robot-dds-diag-humble", hint)
+        self.assertIn("/tmp/fleet_dds/cdds.log", hint)
+
+    def test_discovery_wait_sec_defaults_and_env(self):
+        self.assertEqual(rp.discovery_wait_sec({}), rp.DEFAULT_DISCOVERY_SEC)
+        self.assertEqual(rp.discovery_wait_sec({"ROBOT_DDS_DISCOVERY_SEC": "15"}), 15.0)
+        self.assertEqual(rp.discovery_wait_sec({"ROBOT_DDS_DISCOVERY_SEC": "15"}, cli_value=8.0), 8.0)
+        self.assertGreaterEqual(rp.DEFAULT_DISCOVERY_SEC, 10.0)
+
     def test_report_exit_code_ignores_warnings(self):
         ok = [rp.Check("a", True, ""), rp.Check("b", False, "", warn_only=True)]
         self.assertEqual(rp.report(ok), 0)

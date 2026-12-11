@@ -55,20 +55,28 @@ make cbsoft-analise NAV=collections/cbsoft/<navegacao>.csv NRF="collections/cbso
 
 ## Robô real
 
-O robô (ROS 2 Humble) e o Fleet UI (ROS 2 Jazzy) se conectam pelo Wi-Fi,
-no domínio 0 e com CycloneDDS. As actions do Nav2 mudaram entre as duas
-versões, então o Nav2 roda no PC, do lado do Fleet UI; o robô só envia laser,
-odometria e TF e recebe velocidade, mensagens idênticas nas duas versões.
+Para o TurtleBot4 do CIn (ROS 2 Humble, domínio 0, CycloneDDS, namespace
+`/tb1/`), o PC usa uma imagem separada em **ROS 2 Humble**
+(`fleet-ui:humble`). O Nav2 roda no PC, do lado do Fleet UI; o robô só envia
+laser, odometria e TF e recebe velocidade.
+
+Na rede Wi-Fi **TurtleLab** (sem internet), façam `git pull` e o build da
+imagem Humble antes, em outra rede. Além do `ROBOT_IP` no PC (unicast
+automático), é preciso colocar o IP do PC em `<Peers>` no
+`/etc/turtlebot4/cyclonedds_rpi.xml` do robô (com backup antes — passo a passo
+em [`docs/ufpe/robo_real_unicast.md`](docs/ufpe/robo_real_unicast.md)).
 
 ```bash
-make robot-check       # checagem só de leitura: não publica nada
-make robot-up          # mapa hall_cin_v4 + AMCL no START + Nav2, sem simulação
+make robot-build-humble                                                # só na primeira vez (com internet): 15 a 20 min
+make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11     # checagem só de leitura: não publica nada
+make robot-up-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11        # mapa hall_cin_v4 + AMCL no START + Nav2 no PC, sem simulação
 ```
 
-Antes do `robot-up`, desliguem qualquer outro Nav2 no mesmo domínio. Até
-agora, o modo robô real foi testado com um robô falso
-(`fleet_ws/scripts/fake_turtlebot4.py`); o roteiro tem o passo a passo do
-primeiro teste com o robô de verdade.
+Como plano B pelo terminal, usem `make robot-up-humble-terminal ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11`.
+Antes de conectar, desliguem qualquer outro Nav2 no mesmo domínio. A corrida
+completa no robô real ainda está **a testar** (o modo robô real foi validado
+com um robô falso em `fleet_ws/scripts/fake_turtlebot4.py`); o roteiro tem o
+passo a passo completo.
 
 ## Testes
 
