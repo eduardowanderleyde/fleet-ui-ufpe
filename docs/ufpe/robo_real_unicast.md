@@ -98,12 +98,13 @@ Com `ROBOT_DDS_TRACE=1`, o XML ganha ainda:
 ```xml
   <Tracing>
     <Verbosity>fine</Verbosity>
-    <OutputFile>/tmp/cdds.log</OutputFile>
+    <OutputFile>/tmp/fleet_dds/cdds.log</OutputFile>
   </Tracing>
 ```
 
-Com `network_mode: host`, `/tmp/cdds.log` é o **mesmo arquivo no host** — leia
-no PC com `tail -f /tmp/cdds.log` (não precisa montar volume extra).
+O `docker-compose.robot.yml` monta `/tmp/fleet_dds:/tmp/fleet_dds` entre o host
+e o container (porque `network_mode: host` compartilha só a rede, não `/tmp`) —
+leia no PC com `tail -f /tmp/fleet_dds/cdds.log`.
 
 ### Variáveis de ambiente
 
@@ -118,7 +119,7 @@ no PC com `tail -f /tmp/cdds.log` (não precisa montar volume extra).
 | `ROBOT_DDS_SMALL_MSG` | `false` desliga `MaxMessageSize`/`FragmentSize` (padrão: ligado) |
 | `ROBOT_DDS_MAX_MSG` | `MaxMessageSize` (padrão: `1400B`); `FragmentSize` fica `1300B` |
 | `ROBOT_DDS_DONTROUTE` | `false` desliga `DontRoute` (padrão: `true`, manual TB4) |
-| `ROBOT_DDS_TRACE` | `1`/`true` → Tracing fine em `/tmp/cdds.log` (host) |
+| `ROBOT_DDS_TRACE` | `1`/`true` → Tracing fine em `/tmp/fleet_dds/cdds.log` (host) |
 | `ROBOT_DDS_DISCOVERY_SEC` | Espera de descoberta no preflight (padrão: `12`) |
 | `CYCLONEDDS_URI` | Se já estiver definido à mão, o entrypoint **não** sobrescreve |
 
@@ -214,7 +215,7 @@ nos dois lados, **mas** `ros2 topic list` no PC sem `/tb1/*` e preflight
    ```bash
    sudo tcpdump -ni wlp0s20f3 host 192.168.50.11 and udp
    make robot-dds-diag-humble ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
-   # com log Cyclone (lê /tmp/cdds.log no host depois):
+   # com log Cyclone (lê /tmp/fleet_dds/cdds.log no host depois):
    make robot-dds-diag-humble ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103 ROBOT_DDS_TRACE=1
    ```
 
@@ -256,9 +257,9 @@ nos dois lados, **mas** `ros2 topic list` no PC sem `/tb1/*` e preflight
    - se `nstat` não existir no host, o target só avisa e segue
 
 6. Trace Cyclone (`ROBOT_DDS_TRACE=1`):
-   - XML com `<Tracing><Verbosity>fine</Verbosity><OutputFile>/tmp/cdds.log</OutputFile>`
-   - caminho no host: **`/tmp/cdds.log`** (`network_mode: host`)
-   - `tail -f /tmp/cdds.log` enquanto roda o diag / preflight
+   - XML com `<Tracing><Verbosity>fine</Verbosity><OutputFile>/tmp/fleet_dds/cdds.log</OutputFile>`
+   - caminho no host: **`/tmp/fleet_dds/cdds.log`** (volume `/tmp/fleet_dds` em `docker-compose.robot.yml`)
+   - `tail -f /tmp/fleet_dds/cdds.log` enquanto roda o diag / preflight
 
 7. Opcional `ddsperf` ping/pong (se instalado nos dois lados):
    - no robô: `ddsperf pong`

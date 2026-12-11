@@ -19,6 +19,7 @@ x-robot-common: &robot-common
   volumes:
     - ./docker:/workspace/docker:ro
     - ./fleet_ws/scripts:/workspace/fleet_ws/scripts:ro
+    - /tmp/fleet_dds:/tmp/fleet_dds
 
 x-robot-env: &robot-env
   ROBOT_IP: ${ROBOT_IP:-}

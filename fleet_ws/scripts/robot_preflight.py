@@ -203,7 +203,7 @@ def discovery_failure_hints(robot_ip: str = "") -> str:
         "DontRoute true (manual TurtleBot4); não remova usb0 no robô — confira "
         "PC_IP na interface Wi-Fi (ex.: 192.168.50.x) e rode "
         "`make robot-dds-diag-humble` (nstat IpReasmFails / ROBOT_DDS_TRACE=1 → "
-        "/tmp/cdds.log)"
+        "/tmp/fleet_dds/cdds.log)"
     )
 
 
@@ -393,7 +393,7 @@ def main() -> int:
                 print(f"  Cyclone DontRoute: {info['dont_route']}")
             if info.get("trace_file"):
                 print(f"  Cyclone Trace: {info['trace_file']} "
-                      "(mesmo /tmp do host com network_mode: host)")
+                      "(compartilhado com o host via volume /tmp/fleet_dds)")
             _print_cyclone_xml(info.get("path"))
         except Exception as exc:  # XML ausente / parse — só informativo
             print(f"  (não foi possível ler o XML do Cyclone: {exc})")

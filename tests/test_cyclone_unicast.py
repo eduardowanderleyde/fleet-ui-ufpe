@@ -68,7 +68,7 @@ class BuildXmlTests(unittest.TestCase):
     def test_trace_opt_in(self):
         root = ET.fromstring(cu.build_xml("192.168.50.11", "192.168.50.103", trace=True))
         self.assertEqual(root.find("Domain/Tracing/Verbosity").text, "fine")
-        self.assertEqual(root.find("Domain/Tracing/OutputFile").text, "/tmp/cdds.log")
+        self.assertEqual(root.find("Domain/Tracing/OutputFile").text, "/tmp/fleet_dds/cdds.log")
 
     def test_custom_max_msg_shrinks_fragment(self):
         root = ET.fromstring(cu.build_xml(
@@ -174,7 +174,7 @@ class BuildXmlTests(unittest.TestCase):
             self.assertEqual(info["max_message_size"], "1400B")
             self.assertEqual(info["fragment_size"], "1300B")
             self.assertTrue(info["dont_route"])
-            self.assertEqual(info["trace_file"], "/tmp/cdds.log")
+            self.assertEqual(info["trace_file"], "/tmp/fleet_dds/cdds.log")
 
     def test_write_from_env_respects_small_msg_and_max_msg(self):
         with tempfile.TemporaryDirectory() as d:
@@ -203,7 +203,7 @@ class BuildXmlTests(unittest.TestCase):
             self.assertNotIn("MaxMessageSize", text2)
             self.assertNotIn("DontRoute", text2)
             self.assertIn("<Verbosity>fine</Verbosity>", text2)
-            self.assertIn("/tmp/cdds.log", text2)
+            self.assertIn("/tmp/fleet_dds/cdds.log", text2)
             self.assertIn('NetworkInterface address="192.168.50.103"', text2)
 
 
@@ -283,7 +283,7 @@ class EntrypointTests(unittest.TestCase):
         text = Path(uri.removeprefix("file://")).read_text()
         self.assertNotIn("DontRoute", text)
         self.assertIn("<Verbosity>fine</Verbosity>", text)
-        self.assertIn("/tmp/cdds.log", text)
+        self.assertIn("/tmp/fleet_dds/cdds.log", text)
 
 
 class RobotLinkDdsEnvTests(unittest.TestCase):

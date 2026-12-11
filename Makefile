@@ -97,7 +97,7 @@ cbsoft-analise:
 #   ROBOT_DDS_MAX_MSG (padrão 1400B) / ROBOT_DDS_SMALL_MSG=false: evita
 #   fragmentação IP sobre Wi-Fi (campo 1/12/2026).
 #   ROBOT_DDS_DONTROUTE=false desliga DontRoute (padrão true — manual TB4).
-#   ROBOT_DDS_TRACE=1 grava /tmp/cdds.log (visível no host com network_mode host).
+#   ROBOT_DDS_TRACE=1 grava /tmp/fleet_dds/cdds.log (volume /tmp/fleet_dds do host).
 #   make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
 ROBOT_DOMAIN ?= 0
 ROBOT_RMW ?= rmw_cyclonedds_cpp
@@ -212,9 +212,10 @@ robot-check-humble:
 
 # Diagnóstico DDS no container Humble (XML unicast + tópicos/nós + rota + nstat).
 #   make robot-dds-diag-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11 PC_IP=192.168.50.103
-# Com trace: make robot-dds-diag-humble ... ROBOT_DDS_TRACE=1  → /tmp/cdds.log no host
+# Com trace: make robot-dds-diag-humble ... ROBOT_DDS_TRACE=1  → /tmp/fleet_dds/cdds.log no host
 robot-dds-diag-humble:
 	@test -n "$(ROBOT_IP)" || (echo "Defina ROBOT_IP=... (IP do robô)"; exit 2)
+	@mkdir -p /tmp/fleet_dds
 	@echo "=== host: sysctl rp_filter / rmem_max ==="
 	@sysctl net.ipv4.conf.all.rp_filter net.core.rmem_max 2>/dev/null || echo "(sysctl indisponível)"
 	@echo "=== host: nstat ANTES (IpReasm*/IpFrag*) ==="
@@ -249,7 +250,7 @@ robot-dds-diag-humble:
 			  echo "=== XML ($$xml) ==="; cat "$$xml" 2>/dev/null || echo "(arquivo ausente)"; echo; \
 			fi && \
 			if [ "$${ROBOT_DDS_TRACE:-0}" = "1" ] || [ "$${ROBOT_DDS_TRACE:-}" = "true" ]; then \
-			  echo "=== Cyclone Trace → /tmp/cdds.log (mesmo /tmp do host com network_mode: host) ==="; \
+			  echo "=== Cyclone Trace → /tmp/fleet_dds/cdds.log (montado do host em /tmp/fleet_dds) ==="; \
 			fi && \
 			echo "=== ros2 topic list --no-daemon --spin-time 15 ===" && \
 			ros2 topic list --no-daemon --spin-time 15 && echo && \
@@ -265,8 +266,8 @@ robot-dds-diag-humble:
 	@echo "=== host: nstat DEPOIS (IpReasm*/IpFrag*) — IpReasmFails crescendo = fragmentação ==="
 	@nstat -az IpReasmFails IpReasmReqds IpReasmOKs IpFragOKs IpFragCreates 2>/dev/null || echo "(nstat indisponível — ok)"
 	@if [ "$(ROBOT_DDS_TRACE)" = "1" ] || [ "$(ROBOT_DDS_TRACE)" = "true" ]; then \
-		echo "=== host: cauda /tmp/cdds.log (se gerado) ==="; \
-		tail -n 40 /tmp/cdds.log 2>/dev/null || echo "(ainda sem /tmp/cdds.log)"; \
+		echo "=== host: cauda /tmp/fleet_dds/cdds.log (se gerado) ==="; \
+		tail -n 40 /tmp/fleet_dds/cdds.log 2>/dev/null || echo "(ainda sem /tmp/fleet_dds/cdds.log)"; \
 	fi
 
 robot-up-humble:

@@ -30,7 +30,7 @@ Variáveis de ambiente:
   ROBOT_DDS_SMALL_MSG      false desliga MaxMessageSize/FragmentSize (padrão: ligado)
   ROBOT_DDS_MAX_MSG        MaxMessageSize (padrão: 1400B); FragmentSize fica 1300B
   ROBOT_DDS_DONTROUTE      false desliga DontRoute (padrão: true — manual TB4)
-  ROBOT_DDS_TRACE          1/true → Tracing Verbosity fine em /tmp/cdds.log
+  ROBOT_DDS_TRACE          1/true → Tracing Verbosity fine em /tmp/fleet_dds/cdds.log
   CYCLONEDDS_URI    se já estiver definido à mão, entrypoint/robot_link respeitam
 
 Uso:
@@ -62,9 +62,9 @@ MAX_PARTICIPANT_INDEX = 100
 # abaixo do MTU evitam fragmentação IP sobre Wi-Fi (teste de campo 1/12/2026).
 DEFAULT_MAX_MESSAGE_SIZE = "1400B"
 DEFAULT_FRAGMENT_SIZE = "1300B"
-# Com network_mode: host o /tmp do container é o /tmp do host — o time lê
-# /tmp/cdds.log no PC após ROBOT_DDS_TRACE=1.
-DEFAULT_TRACE_FILE = "/tmp/cdds.log"
+# /tmp/fleet_dds é montado como volume no docker-compose.robot.yml — o time lê
+# /tmp/fleet_dds/cdds.log no host após ROBOT_DDS_TRACE=1.
+DEFAULT_TRACE_FILE = "/tmp/fleet_dds/cdds.log"
 
 _FALSEY = frozenset({"false", "0", "no", "off"})
 _TRUTHY = frozenset({"true", "1", "yes", "on"})
@@ -136,7 +136,7 @@ def dont_route_enabled(env: Optional[dict] = None) -> bool:
 
 
 def trace_enabled(env: Optional[dict] = None) -> bool:
-    """Opt-in: ROBOT_DDS_TRACE=1/true adiciona Tracing fine → /tmp/cdds.log."""
+    """Opt-in: ROBOT_DDS_TRACE=1/true adiciona Tracing fine → /tmp/fleet_dds/cdds.log."""
     env = env if env is not None else os.environ
     return (env.get("ROBOT_DDS_TRACE") or "").strip().lower() in _TRUTHY
 
@@ -300,6 +300,11 @@ def write_xml(
         p = _normalize_ip(peer)
         if p not in peers:
             peers.append(p)
+    if trace:
+        try:
+            Path(DEFAULT_TRACE_FILE).parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
     Path(out).write_text(
         build_xml(
             robot_ip,
@@ -401,7 +406,7 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--no-dont-route", action="store_true",
                     help="não seta DontRoute (equiv. ROBOT_DDS_DONTROUTE=false)")
     ap.add_argument("--trace", action="store_true",
-                    help="Tracing fine → /tmp/cdds.log (equiv. ROBOT_DDS_TRACE=1)")
+                    help="Tracing fine → /tmp/fleet_dds/cdds.log (equiv. ROBOT_DDS_TRACE=1)")
     ap.add_argument("--max-msg", default=None,
                     help=f"MaxMessageSize (padrão: {DEFAULT_MAX_MESSAGE_SIZE} ou ROBOT_DDS_MAX_MSG)")
     ap.add_argument("--print", action="store_true", help="só mostra o XML, sem gravar")
@@ -451,6 +456,11 @@ def main(argv: Optional[list] = None) -> int:
         sys.stdout.write(xml)
         return 0
 
+    if use_trace:
+        try:
+            Path(DEFAULT_TRACE_FILE).parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
     Path(args.out).write_text(xml, encoding="utf-8")
     peers = [_normalize_ip(robot_ip)] + [p for p in extra if p != _normalize_ip(robot_ip)]
     where = local_ip or "interface escolhida pelo Cyclone (PC ainda sem rota até o robô)"
