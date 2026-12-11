@@ -23,7 +23,7 @@ CBSOFT_ENV = ROS_DOMAIN_ID=$(CBSOFT_DOMAIN) WORLD=cbsoft_open LOCALIZATION=amcl 
 	NAV2_DEFAULT_SERVER_TIMEOUT_MS=1000 NAV2_NAVFN_USE_ASTAR=true NAV2_CONTROLLER=$(NAV2_CONTROLLER) \
 	X_POSE=1.0216323137283325 Y_POSE=16.61626625061035 YAW=0.0
 
-.PHONY: docker-build docker-up docker-down docker-logs docker-shell docker-check cbsoft-up cbsoft-run cbsoft-csv cbsoft-analise robot-check robot-up robot-up-terminal robot-build-humble robot-check-humble robot-up-humble
+.PHONY: docker-build docker-up docker-down docker-logs docker-shell docker-check cbsoft-up cbsoft-run cbsoft-csv cbsoft-analise robot-check robot-up robot-up-terminal robot-build-humble robot-check-humble robot-up-humble robot-up-humble-terminal
 
 # Fuso local no container: o Timestamp_Legivel do CSV precisa casar com o
 # horário do celular (log do nRF Connect), que é local.
@@ -106,7 +106,26 @@ ROBOT_UNICAST ?= true
 ROBOT_DDS_UNICAST ?= $(ROBOT_UNICAST)
 ROBOT_DISABLE_MULTICAST ?= false
 
+# P09: os alvos antigos em Jazzy não funcionam com o TurtleBot4 Humble do CIn.
+# Por padrão eles falham com mensagem clara apontando o equivalente *-humble.
+# Para forçar Jazzy (ex.: teste com fake_turtlebot4), passe ALLOW_JAZZY_ROBOT=1.
+ALLOW_JAZZY_ROBOT ?= 0
+
+define warn_old_robot_target
+	@if [ "$(ALLOW_JAZZY_ROBOT)" != "1" ]; then \
+		echo "" >&2; \
+		echo "ERRO: 'make $(1)' é o alvo antigo (ROS 2 Jazzy) e não funciona com o TurtleBot4 do CIn (Humble)." >&2; \
+		echo "Use o alvo Humble:" >&2; \
+		echo "  make $(2) ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11" >&2; \
+		echo "(Se ainda não montou a imagem Humble, rode antes com internet: make robot-build-humble)" >&2; \
+		echo "Guia: docs/ufpe/robo_real.md | Para forçar Jazzy mesmo assim: ALLOW_JAZZY_ROBOT=1" >&2; \
+		echo "" >&2; \
+		exit 2; \
+	fi
+endef
+
 robot-check:
+	$(call warn_old_robot_target,robot-check,robot-check-humble)
 	$(COMPOSE) run --rm --no-deps \
 		-e ROS_DOMAIN_ID=$(ROBOT_DOMAIN) \
 		-e RMW_IMPLEMENTATION=$(ROBOT_RMW) \
@@ -150,11 +169,13 @@ ROBOT_ENV = ROS_DOMAIN_ID=$(ROBOT_DOMAIN) RMW_IMPLEMENTATION=$(ROBOT_RMW) TZ=$(T
 ROBOT_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.robot.yml
 
 robot-up:
+	$(call warn_old_robot_target,robot-up,robot-up-humble)
 	mkdir -p fleet_ws/routes/default
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
 	$(ROBOT_ENV) FLEET_ROBOT_MODE=true BACKEND_START_DELAY=2 $(ROBOT_COMPOSE) up --no-deps backend frontend
 
 robot-up-terminal:
+	$(call warn_old_robot_target,robot-up-terminal,robot-up-humble-terminal)
 	mkdir -p fleet_ws/routes/default
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
 	$(ROBOT_ENV) FLEET_ROBOT_MODE=false $(ROBOT_COMPOSE) up
