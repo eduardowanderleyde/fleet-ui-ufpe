@@ -19,6 +19,7 @@ x-robot-common: &robot-common
   volumes:
     - ./docker:/workspace/docker:ro
     - ./fleet_ws/scripts:/workspace/fleet_ws/scripts:ro
+    - /tmp/fleet_dds:/tmp/fleet_dds
 
 x-robot-env: &robot-env
   ROBOT_IP: ${ROBOT_IP:-}
@@ -27,6 +28,11 @@ x-robot-env: &robot-env
   ROBOT_UNICAST: ${ROBOT_UNICAST:-true}
   ROBOT_DDS_UNICAST: ${ROBOT_DDS_UNICAST:-true}
   ROBOT_DISABLE_MULTICAST: ${ROBOT_DISABLE_MULTICAST:-false}
+  ROBOT_DDS_SMALL_MSG: ${ROBOT_DDS_SMALL_MSG:-true}
+  ROBOT_DDS_MAX_MSG: ${ROBOT_DDS_MAX_MSG:-1400B}
+  ROBOT_DDS_DISCOVERY_SEC: ${ROBOT_DDS_DISCOVERY_SEC:-12}
+  ROBOT_DDS_DONTROUTE: ${ROBOT_DDS_DONTROUTE:-true}
+  ROBOT_DDS_TRACE: ${ROBOT_DDS_TRACE:-0}
   CYCLONEDDS_URI: ${CYCLONEDDS_URI:-}
   ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
   RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}

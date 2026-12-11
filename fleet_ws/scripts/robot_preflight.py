@@ -157,6 +157,70 @@ def robot_nodes(names, ignore_nodes=()) -> List[str]:
     return sorted(n for n in names if n not in ignored and not n.startswith("_ros2cli"))
 
 
+DEFAULT_DISCOVERY_SEC = 12.0
+DEFAULT_LISTEN_SEC = 5.0
+
+
+def discovery_wait_sec(env: Optional[dict] = None, cli_value: Optional[float] = None) -> float:
+    """Espera de descoberta DDS: CLI > ROBOT_DDS_DISCOVERY_SEC > padrão (~12 s)."""
+    if cli_value is not None:
+        return float(cli_value)
+    env = env if env is not None else os.environ
+    raw = (env.get("ROBOT_DDS_DISCOVERY_SEC") or "").strip()
+    if raw:
+        try:
+            return float(raw)
+        except ValueError:
+            pass
+    return DEFAULT_DISCOVERY_SEC
+
+
+def discovery_failure_hints(robot_ip: str = "") -> str:
+    """Dicas extras quando a descoberta falha com ROBOT_IP (Wi-Fi / fragmentação)."""
+    base = (
+        "nenhum nó do robô descoberto — possíveis causas:\n"
+        "  • o robô precisa do IP do PC como Peer em "
+        "/etc/turtlebot4/cyclonedds_rpi.xml "
+        "(unicast nos dois lados; ver docs/ufpe/robo_real_unicast.md)\n"
+        "  • imagem Jazzy no PC contra robô Humble (use make robot-*-humble)\n"
+        "  • namespace errado: robô publica em /tb1/* mas ROBOT_NAMESPACE não está definido\n"
+        "  • domínio ROS diferente (ROBOT_DOMAIN)\n"
+        "  • robô desligado ou em outra rede\n"
+        "  • ROBOT_IP ausente / ROBOT_UNICAST=false (multicast não chega ao PC no CIn)"
+    )
+    if not (robot_ip or "").strip():
+        return base
+    return (
+        base
+        + "\n"
+        "  • fragmentação IP sobre Wi-Fi: tcpdump com UDP ~8 KiB do robô → PC "
+        "(portas 7410/7411) indica SEDP/dados grandes; no PC o XML já limita "
+        "MaxMessageSize/FragmentSize — no robô acrescente o mesmo em <General> "
+        "(ver docs/ufpe/robo_real_unicast.md)\n"
+        "  • no XML do robô: <ParticipantIndex>auto</ParticipantIndex> e "
+        "<MaxAutoParticipantIndex>100</MaxAutoParticipantIndex> dentro de <Discovery>\n"
+        "  • locators usb0 (192.168.186.x) anunciados pelo robô: o XML do PC usa "
+        "DontRoute true (manual TurtleBot4); não remova usb0 no robô — confira "
+        "PC_IP na interface Wi-Fi (ex.: 192.168.50.x) e rode "
+        "`make robot-dds-diag-humble` (nstat IpReasmFails / ROBOT_DDS_TRACE=1 → "
+        "/tmp/fleet_dds/cdds.log)"
+    )
+
+
+def _print_cyclone_xml(path: Optional[str]) -> None:
+    """Imprime o XML gerado (conteúdo completo) para diagnóstico em campo."""
+    if not path:
+        return
+    p = Path(path)
+    if not p.is_file():
+        print(f"  XML Cyclone: arquivo ausente ({path})")
+        return
+    text = p.read_text(encoding="utf-8").strip()
+    print(f"  XML Cyclone ({path}):")
+    for line in text.splitlines():
+        print(f"    {line}")
+
+
 def run(listen_s: float, discovery_s: float, ignore_nodes: tuple = (), namespace: str = "") -> List[Check]:
     import rclpy
     from rclpy.node import Node
@@ -235,17 +299,7 @@ def run(listen_s: float, discovery_s: float, ignore_nodes: tuple = (), namespace
     # Dica quando só o próprio nó do fleet-ui aparece
     only_self = len(nodes) == 0 or (len(nodes) == 1 and "fleet" in nodes[0].lower())
     if only_self:
-        detail = (
-            "nenhum nó do robô descoberto — possíveis causas:\n"
-            "  • o robô precisa do IP do PC como Peer em "
-            "/etc/turtlebot4/cyclonedds_rpi.xml "
-            "(unicast nos dois lados; ver docs/ufpe/robo_real_unicast.md)\n"
-            "  • imagem Jazzy no PC contra robô Humble (use make robot-*-humble)\n"
-            "  • namespace errado: robô publica em /tb1/* mas ROBOT_NAMESPACE não está definido\n"
-            "  • domínio ROS diferente (ROBOT_DOMAIN)\n"
-            "  • robô desligado ou em outra rede\n"
-            "  • ROBOT_IP ausente / ROBOT_UNICAST=false (multicast não chega ao PC no CIn)"
-        )
+        detail = discovery_failure_hints(os.environ.get("ROBOT_IP", ""))
         checks.append(Check("nós descobertos", False, detail))
     else:
         checks.append(Check("nós descobertos", True,
@@ -288,22 +342,27 @@ def report(checks: List[Check]) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--discovery-sec", type=float, default=5.0, help="espera pela descoberta DDS")
-    ap.add_argument("--listen-sec", type=float, default=5.0, help="janela para medir taxa e relógio")
+    ap.add_argument("--discovery-sec", type=float, default=None,
+                    help=f"espera pela descoberta DDS (padrão: "
+                         f"ROBOT_DDS_DISCOVERY_SEC ou {DEFAULT_DISCOVERY_SEC:g} s)")
+    ap.add_argument("--listen-sec", type=float, default=DEFAULT_LISTEN_SEC,
+                    help="janela para medir taxa e relógio")
     ap.add_argument("--ignore-nodes", nargs="*", default=[],
                     help="nós deste PC que não contam como robô (ex.: o do backend da tela)")
     ap.add_argument("--namespace", default="",
                     help="namespace do robô (ex.: tb1 para /tb1/scan); usa ROBOT_NAMESPACE se omitido")
     args = ap.parse_args()
-    
+
     ns = args.namespace or _get_namespace()
     domain = os.environ.get("ROS_DOMAIN_ID", "0")
     cyclone_uri = os.environ.get("CYCLONEDDS_URI", "")
     robot_ip = os.environ.get("ROBOT_IP", "")
     pc_ip = os.environ.get("PC_IP", "")
     robot_peers = os.environ.get("ROBOT_PEERS", "")
+    discovery_s = discovery_wait_sec(cli_value=args.discovery_sec)
 
     print(f"Checagem pré-voo (só leitura) — domínio {domain}")
+    print(f"  discovery wait: {discovery_s:g} s")
     if ns:
         print(f"  namespace: /{ns} (tópicos: /{ns}/scan, /{ns}/odom, ...)")
     if robot_ip:
@@ -312,6 +371,10 @@ def main() -> int:
         print(f"  PC_IP: {pc_ip}")
     if robot_peers:
         print(f"  ROBOT_PEERS: {robot_peers}")
+    if os.environ.get("ROBOT_DDS_MAX_MSG"):
+        print(f"  ROBOT_DDS_MAX_MSG: {os.environ['ROBOT_DDS_MAX_MSG']}")
+    if os.environ.get("ROBOT_DDS_SMALL_MSG"):
+        print(f"  ROBOT_DDS_SMALL_MSG: {os.environ['ROBOT_DDS_SMALL_MSG']}")
 
     if cyclone_uri:
         print(f"  CYCLONEDDS_URI: {cyclone_uri}")
@@ -322,6 +385,16 @@ def main() -> int:
                 print(f"  Cyclone interface: {info['interface']}")
             if info.get("peers"):
                 print(f"  Cyclone peers: {', '.join(info['peers'])}")
+            if info.get("max_message_size"):
+                print(f"  Cyclone MaxMessageSize: {info['max_message_size']}")
+            if info.get("fragment_size"):
+                print(f"  Cyclone FragmentSize: {info['fragment_size']}")
+            if info.get("dont_route") is not None:
+                print(f"  Cyclone DontRoute: {info['dont_route']}")
+            if info.get("trace_file"):
+                print(f"  Cyclone Trace: {info['trace_file']} "
+                      "(compartilhado com o host via volume /tmp/fleet_dds)")
+            _print_cyclone_xml(info.get("path"))
         except Exception as exc:  # XML ausente / parse — só informativo
             print(f"  (não foi possível ler o XML do Cyclone: {exc})")
     elif robot_ip:
@@ -332,7 +405,7 @@ def main() -> int:
     print("   Se a checagem falhar, considere usar a imagem Humble no PC.")
     print("   Unicast: docs/ufpe/robo_real_unicast.md | geral: docs/ufpe/robo_real.md\n")
 
-    return report(run(args.listen_sec, args.discovery_sec, tuple(args.ignore_nodes), ns))
+    return report(run(args.listen_sec, discovery_s, tuple(args.ignore_nodes), ns))
 
 
 if __name__ == "__main__":
