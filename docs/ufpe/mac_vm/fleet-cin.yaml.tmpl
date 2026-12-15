@@ -44,6 +44,11 @@ provision:
   path: /etc/systemd/system/docker.socket.d/override.conf
   format: ini
   expression: .Socket.SocketUser="{{.User}}"
+- mode: user
+  script: |
+    #!/bin/bash
+    set -euo pipefail
+    ln -sfn "__REPO_DIR__" "{{.Home}}/fleet-ui-ufpe"
 
 probes:
 - script: |
