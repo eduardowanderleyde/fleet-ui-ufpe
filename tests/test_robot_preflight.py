@@ -18,6 +18,11 @@ class RobotPreflightRulesTests(unittest.TestCase):
         self.assertFalse(rp.evaluate_rate("/scan", 2.0).ok)
         self.assertTrue(rp.evaluate_rate("/scan", 10.0).ok)
         self.assertFalse(rp.evaluate_rate("/odom", None).ok)
+        # Também vale para tópicos com namespace (/tb1/scan, /tb1/odom)
+        self.assertFalse(rp.evaluate_rate("/tb1/scan", 2.0).ok)
+        self.assertTrue(rp.evaluate_rate("/tb1/scan", 10.0).ok)
+        self.assertFalse(rp.evaluate_rate("/tb1/odom", 5.0).ok)
+        self.assertTrue(rp.evaluate_rate("/tb1/odom", 20.0).ok)
 
     def test_clock_skew_limit(self):
         self.assertTrue(rp.evaluate_skew("/scan", 0.08).ok)

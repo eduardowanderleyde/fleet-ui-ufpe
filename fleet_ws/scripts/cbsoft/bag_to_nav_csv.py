@@ -123,16 +123,47 @@ def wall_offset_from_bag_name(bag_dir: str, first_stamp: float) -> float:
     return start.timestamp() - first_stamp
 
 
+def detect_storage_ids(bag_dir: str) -> list[str]:
+    """Ordem de storage_id a tentar: metadata.yaml (se existir) + mcap + sqlite3.
+
+    No Jazzy o collector grava em mcap; no Humble (robô real), em sqlite3.
+    """
+    candidates: list[str] = []
+    meta_path = os.path.join(bag_dir, "metadata.yaml")
+    if os.path.isfile(meta_path):
+        try:
+            with open(meta_path) as f:
+                meta = yaml.safe_load(f) or {}
+            sid = (meta.get("rosbag2_bagfile_information") or {}).get("storage_identifier")
+            if isinstance(sid, str) and sid.strip():
+                candidates.append(sid.strip())
+        except (OSError, yaml.YAMLError):
+            pass
+    for fallback in ("mcap", "sqlite3"):
+        if fallback not in candidates:
+            candidates.append(fallback)
+    return candidates
+
+
 def read_bag(bag_dir: str, pose_source: str):
     import rosbag2_py
     from rclpy.serialization import deserialize_message
     from rosidl_runtime_py.utilities import get_message
 
     reader = rosbag2_py.SequentialReader()
-    reader.open(
-        rosbag2_py.StorageOptions(uri=bag_dir, storage_id="mcap"),
-        rosbag2_py.ConverterOptions("cdr", "cdr"),
-    )
+    last_err: Exception | None = None
+    for storage_id in detect_storage_ids(bag_dir):
+        try:
+            reader.open(
+                rosbag2_py.StorageOptions(uri=bag_dir, storage_id=storage_id),
+                rosbag2_py.ConverterOptions("cdr", "cdr"),
+            )
+            last_err = None
+            break
+        except Exception as exc:
+            last_err = exc
+    if last_err is not None:
+        raise last_err
     types = {t.name: t.type for t in reader.get_all_topics_and_types()}
     pose_topics = {"amcl": ("/amcl_pose", "/pose"), "ground_truth": ("/ground_truth_pose_clean",)}[pose_source]
     poses: dict[str, list] = {name: [] for name in pose_topics}

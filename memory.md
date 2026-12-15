@@ -10,6 +10,18 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
+### 2026-12-15 — Revisão pré-campo para teste de sexta 18/12 (`fix/revisao-teste-sexta`)
+
+- **Bugs críticos encontrados e corrigidos (funcionam com `git pull`, sem rebuild no CIn):**
+  - **`backend/agents/{router,fuut_verify,noise_classifier}.py` (`typesafe_sdk`):** `Dockerfile.humble` não instalava `typesafe-sdk`, então o backend falharia no import ao subir `fleet-ui:humble`. Imports tornados opcionais/lazy (e `typesafe-sdk`, `brotli==1.2.0`, `iproute2`, `ros-humble-rosbag2-storage-mcap` adicionados ao `Dockerfile.humble`).
+  - **`docker-compose.robot.yml`:** passou a montar `./backend:/workspace/backend:ro`, garantindo que `git pull` atualize `robot_link.py`, `router.py` e `run.sh` sem precisar rebuildar a imagem Humble no lab.
+  - **`fleet_ws/scripts/cbsoft/bag_to_nav_csv.py` (`make cbsoft-csv`):** lia só `storage_id="mcap"`, mas no Humble o collector grava `sqlite3`. Agora lê `metadata.yaml` e tenta `mcap`/`sqlite3`.
+  - **`Makefile` (`robot-dds-diag-humble`):** `ip -4 addr` e `ip route get` ficaram opcionais (`|| true`), sem abortar antes do `ros2 topic list` se `iproute2` faltar na imagem antiga.
+  - **`Makefile` (`robot-up-humble*`, P07):** ordem `$(ROBOT_ENV) ROS_DISTRO=humble` corrigida e pastas montadas (`routes`, `collections`, `agent_runs`, `runs_history`, `/tmp/fleet_dds`) criadas antes com o usuário do host.
+  - **`fleet_ws/scripts/robot_preflight.py`:** `evaluate_rate` agora valida `MIN_RATE_HZ` também em `/tb1/scan` e `/tb1/odom`; aviso de incompatibilidade Jazzy↔Humble só aparece fora do Humble.
+  - **`backend/run.sh`:** faz `source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"` em vez de fixar `jazzy`.
+- **Simplificação para campo:** novos atalhos no `Makefile` já preenchidos com `ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11`: `make cin-diag`, `make cin-check`, `make cin-up`, `make cin-up-terminal` (aceitam `PC_IP=...` e `ROBOT_DDS_TRACE=1`).
+
 ### 2026-12-10 — Preparação para o robô real no CIn (`main` em `e1af610`)
 
 - **Foco:** a simulação e a análise de RSSI já estão validadas (Tabela 3 de 19/05 recalculada com diferenças < 0,4 dBm e < 0,3 m). A partir de agora o uso no CIn é praticamente **sempre o robô real**.
@@ -32,8 +44,9 @@ ping -c 3 192.168.50.11
 docker stop ttb4
 ssh ubuntu@192.168.50.11 "sudo date -s '@$(date +%s.%N)'"
 cd ~/fleet-ui
-make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
-make robot-up-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
+make cin-diag     # ou: make cin-diag PC_IP=192.168.50.xxx
+make cin-check    # checagem pré-voo (só leitura)
+make cin-up       # sobe Fleet UI contra o /tb1 (plano B: make cin-up-terminal)
 ```
 
 ## Regras de segurança e pendências abertas
@@ -42,6 +55,6 @@ make robot-up-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
 - **Pendências abertas:**
   - Completar a 1ª corrida real no `hall_cin_v4` com o TurtleBot4.
   - **P05:** tela de histórico de conversas consumindo `GET /api/agent/history`.
-  - **P07:** criar pastas de `fleet_ws` com `HOST_IDS` (UID/GID do host) para evitar erro de permissão no `git pull`.
+  - **P07:** corrigido no `Makefile` (15/12, cria pastas com usuário do host antes do `docker compose up`).
   - **P06:** completar problemas da 1ª semana em `docs/ufpe/REGISTRO-PROBLEMAS.md`.
   - Leitura BLE embarcada no robô (hoje feita no PC Windows + celulares com nRF Connect).

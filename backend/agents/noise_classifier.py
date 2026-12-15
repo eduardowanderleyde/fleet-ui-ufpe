@@ -20,7 +20,11 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from typesafe_sdk import Score, TypeSafeClient
+try:
+    from typesafe_sdk import Score, TypeSafeClient
+except ImportError:  # opcional no modo robô real (imagem Humble antiga pode não ter)
+    Score = None  # type: ignore[assignment]
+    TypeSafeClient = None  # type: ignore[assignment]
 
 _LEVELS = [
     "Claramente dentro do ruído esperado — valor próximo da média da campanha, "
@@ -63,6 +67,10 @@ class NoiseClassification:
 
 class NoiseClassifier:
     def __init__(self, api_key: str | None = None) -> None:
+        if TypeSafeClient is None or Score is None:
+            raise RuntimeError(
+                "typesafe-sdk não está instalado neste ambiente (pip install typesafe-sdk>=0.7.0)."
+            )
         self._client = TypeSafeClient(api_key=api_key or os.environ.get("TYPESAFE_API_KEY"))
 
     def classify(self, replica: ReplicaMetrics, context: CampaignContext) -> NoiseClassification:

@@ -45,9 +45,11 @@ git pull
 make robot-build-humble               # só na 1ª vez (15–20 min)
 
 # Na Wi-Fi TurtleLab (robô 192.168.50.11, namespace /tb1):
-make robot-check-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
-make robot-up-humble ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11
-make robot-up-humble-terminal ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11   # plano B
+make cin-diag                         # diagnóstico DDS (equivalente a robot-dds-diag-humble)
+make cin-check                        # checagem pré-voo só leitura (equivalente a robot-check-humble)
+make cin-up                           # sobe Fleet UI contra o /tb1 (equivalente a robot-up-humble)
+make cin-up-terminal                  # plano B pelo terminal (equivalente a robot-up-humble-terminal)
+# (Aceitam PC_IP=192.168.50.xxx e ROBOT_DDS_TRACE=1 se precisar.)
 ```
 
 - Na TurtleLab o multicast DDS não chega ao PC: além do `ROBOT_IP` no PC (unicast automático), o IP do PC precisa estar em `<Peers>` no `/etc/turtlebot4/cyclonedds_rpi.xml` do robô, com backup antes. Guia completo: `docs/ufpe/robo_real_unicast.md`.

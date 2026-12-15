@@ -89,5 +89,19 @@ class WallOffsetTests(unittest.TestCase):
         self.assertEqual(conv.wall_offset_from_bag_name("x/minha_gravacao", 500.0), 0.0)
 
 
+class StorageDetectionTests(unittest.TestCase):
+    def test_defaults_try_mcap_then_sqlite3(self):
+        self.assertEqual(conv.detect_storage_ids("/nao/existe"), ["mcap", "sqlite3"])
+
+    def test_reads_sqlite3_from_metadata_yaml(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            Path(td, "metadata.yaml").write_text(
+                "rosbag2_bagfile_information:\n  storage_identifier: sqlite3\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(conv.detect_storage_ids(td), ["sqlite3", "mcap"])
+
+
 if __name__ == "__main__":
     unittest.main()

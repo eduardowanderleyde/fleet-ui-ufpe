@@ -23,7 +23,7 @@ CBSOFT_ENV = ROS_DOMAIN_ID=$(CBSOFT_DOMAIN) WORLD=cbsoft_open LOCALIZATION=amcl 
 	NAV2_DEFAULT_SERVER_TIMEOUT_MS=1000 NAV2_NAVFN_USE_ASTAR=true NAV2_CONTROLLER=$(NAV2_CONTROLLER) \
 	X_POSE=1.0216323137283325 Y_POSE=16.61626625061035 YAW=0.0
 
-.PHONY: docker-build docker-up docker-down docker-logs docker-shell docker-check cbsoft-up cbsoft-run cbsoft-csv cbsoft-analise robot-check robot-up robot-up-terminal robot-build-humble robot-check-humble robot-up-humble robot-up-humble-terminal robot-dds-diag-humble
+.PHONY: docker-build docker-up docker-down docker-logs docker-shell docker-check cbsoft-up cbsoft-run cbsoft-csv cbsoft-analise robot-check robot-up robot-up-terminal robot-build-humble robot-check-humble robot-up-humble robot-up-humble-terminal robot-dds-diag-humble cin-diag cin-check cin-up cin-up-terminal
 
 # Fuso local no container: o Timestamp_Legivel do CSV precisa casar com o
 # horário do celular (log do nRF Connect), que é local.
@@ -57,8 +57,12 @@ docker-shell:
 docker-check:
 	$(COMPOSE) run --rm backend bash check.sh
 
+# P07: cria antes as pastas montadas no Docker com o usuário do host, evitando
+# que o daemon Docker as crie como root e quebre o próximo `git pull`.
+ENSURE_FLEET_DIRS = mkdir -p fleet_ws/routes/default fleet_ws/collections fleet_ws/agent_runs fleet_ws/runs_history /tmp/fleet_dds
+
 cbsoft-up:
-	mkdir -p fleet_ws/routes/default
+	$(ENSURE_FLEET_DIRS)
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
 	$(CBSOFT_ENV) $(COMPOSE) up
 
@@ -187,13 +191,13 @@ ROBOT_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.robot.yml
 
 robot-up:
 	$(call warn_old_robot_target,robot-up,robot-up-humble)
-	mkdir -p fleet_ws/routes/default
+	$(ENSURE_FLEET_DIRS)
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
 	$(ROBOT_ENV) FLEET_ROBOT_MODE=true BACKEND_START_DELAY=2 $(ROBOT_COMPOSE) up --no-deps backend frontend
 
 robot-up-terminal:
 	$(call warn_old_robot_target,robot-up-terminal,robot-up-humble-terminal)
-	mkdir -p fleet_ws/routes/default
+	$(ENSURE_FLEET_DIRS)
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
 	$(ROBOT_ENV) FLEET_ROBOT_MODE=false $(ROBOT_COMPOSE) up
 
@@ -263,8 +267,8 @@ robot-dds-diag-humble:
 		bash -c 'source /opt/ros/humble/setup.bash && \
 			echo "=== env (RMW|CYCLONEDDS|ROS_DOMAIN|ROS_LOCALHOST|ROS_DISCOVERY) ===" && \
 			printenv | grep -E "^(RMW|CYCLONEDDS|ROS_DOMAIN|ROS_LOCALHOST|ROS_DISCOVERY)" | sort || true; echo && \
-			echo "=== rede ===" && ip -4 addr && echo && \
-			echo "=== rota até ROBOT_IP=$(ROBOT_IP) ===" && ip route get "$(ROBOT_IP)" && echo && \
+			echo "=== rede ===" && (ip -4 addr 2>/dev/null || hostname -I 2>/dev/null || echo "(ip indisponível nesta imagem)") && echo && \
+			echo "=== rota até ROBOT_IP=$(ROBOT_IP) ===" && (ip route get "$(ROBOT_IP)" 2>/dev/null || echo "(ip route indisponível — cyclone_unicast usa fallback socket)") && echo && \
 			echo "=== CYCLONEDDS_URI=$${CYCLONEDDS_URI:-} ===" && \
 			if [ -n "$${CYCLONEDDS_URI:-}" ]; then \
 			  xml="$${CYCLONEDDS_URI#file://}"; \
@@ -292,11 +296,34 @@ robot-dds-diag-humble:
 	fi
 
 robot-up-humble:
-	mkdir -p fleet_ws/routes/default
+	$(ENSURE_FLEET_DIRS)
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
-	ROS_DISTRO=humble $(ROBOT_ENV) FLEET_ROBOT_MODE=true BACKEND_START_DELAY=2 $(HUMBLE_COMPOSE) up --no-deps backend frontend
+	$(ROBOT_ENV) ROS_DISTRO=humble FLEET_ROBOT_MODE=true BACKEND_START_DELAY=2 $(HUMBLE_COMPOSE) up --no-deps backend frontend
 
 robot-up-humble-terminal:
-	mkdir -p fleet_ws/routes/default
+	$(ENSURE_FLEET_DIRS)
 	cp fleet_ws/scripts/cbsoft/percurso_cbsoft.yaml fleet_ws/routes/default/
-	ROS_DISTRO=humble $(ROBOT_ENV) FLEET_ROBOT_MODE=false $(HUMBLE_COMPOSE) up
+	$(ROBOT_ENV) ROS_DISTRO=humble FLEET_ROBOT_MODE=false $(HUMBLE_COMPOSE) up
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ATALHOS CIn-UFPE — padrão já preenchido (Humble, /tb1, 192.168.50.11)
+# ══════════════════════════════════════════════════════════════════════════════
+#   make cin-diag [PC_IP=192.168.50.xxx] [ROBOT_DDS_TRACE=1]
+#   make cin-check [PC_IP=192.168.50.xxx]
+#   make cin-up [PC_IP=192.168.50.xxx]
+#   make cin-up-terminal [PC_IP=192.168.50.xxx]
+CIN_NAMESPACE ?= tb1
+CIN_ROBOT_IP ?= 192.168.50.11
+CIN_DEFAULTS = ROBOT_NAMESPACE=$(or $(ROBOT_NAMESPACE),$(CIN_NAMESPACE)) ROBOT_IP=$(or $(ROBOT_IP),$(CIN_ROBOT_IP))
+
+cin-diag:
+	@$(MAKE) --no-print-directory robot-dds-diag-humble $(CIN_DEFAULTS)
+
+cin-check:
+	@$(MAKE) --no-print-directory robot-check-humble $(CIN_DEFAULTS)
+
+cin-up:
+	@$(MAKE) --no-print-directory robot-up-humble $(CIN_DEFAULTS)
+
+cin-up-terminal:
+	@$(MAKE) --no-print-directory robot-up-humble-terminal $(CIN_DEFAULTS)

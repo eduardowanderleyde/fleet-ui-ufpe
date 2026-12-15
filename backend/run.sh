@@ -7,7 +7,7 @@ WS="$(cd "$SCRIPT_DIR/.." && pwd)"
 ROS_WS="$WS/fleet_ws"
 cd "$WS"
 
-source /opt/ros/jazzy/setup.bash 2>/dev/null || true
+source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash" 2>/dev/null || true
 source "$ROS_WS/install/setup.bash" 2>/dev/null || true
 
 if ! python3 -c "import fastapi" 2>/dev/null; then

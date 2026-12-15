@@ -26,7 +26,11 @@ import os
 from dataclasses import dataclass
 
 from anthropic import Anthropic
-from typesafe_sdk import Choice, TypeSafeClient
+try:
+    from typesafe_sdk import Choice, TypeSafeClient
+except ImportError:  # opcional no modo robô real (Dockerfile.humble antigo pode não ter)
+    Choice = None  # type: ignore[assignment]
+    TypeSafeClient = None  # type: ignore[assignment]
 
 
 @dataclass
@@ -51,6 +55,10 @@ class MissionRouter:
     só decide o robot_id; quem executa é o Planner já existente."""
 
     def __init__(self, api_key: str | None = None) -> None:
+        if TypeSafeClient is None or Choice is None:
+            raise RuntimeError(
+                "typesafe-sdk não está instalado neste ambiente (pip install typesafe-sdk>=0.7.0)."
+            )
         self._client = TypeSafeClient(api_key=api_key or os.environ.get("TYPESAFE_API_KEY"))
 
     def route(self, mission: str, candidates: list[RobotCandidate]) -> RoutingDecision:

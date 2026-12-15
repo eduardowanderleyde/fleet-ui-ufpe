@@ -108,7 +108,8 @@ def evaluate_rmw(rmw: str) -> Check:
 
 
 def evaluate_rate(topic: str, rate: Optional[float]) -> Check:
-    minimum = MIN_RATE_HZ.get(topic)
+    base_topic = "/" + topic.rsplit("/", 1)[-1]
+    minimum = MIN_RATE_HZ.get(topic, MIN_RATE_HZ.get(base_topic))
     if rate is None:
         return Check(f"taxa {topic}", False, "nenhuma mensagem recebida")
     if minimum is not None and rate < minimum:
@@ -362,6 +363,9 @@ def main() -> int:
     discovery_s = discovery_wait_sec(cli_value=args.discovery_sec)
 
     print(f"Checagem pré-voo (só leitura) — domínio {domain}")
+    distro = (os.environ.get("ROS_DISTRO") or "").strip().lower()
+    if distro:
+        print(f"  ROS_DISTRO: {distro}")
     print(f"  discovery wait: {discovery_s:g} s")
     if ns:
         print(f"  namespace: /{ns} (tópicos: /{ns}/scan, /{ns}/odom, ...)")
@@ -401,8 +405,9 @@ def main() -> int:
         print("  CYCLONEDDS_URI: (não definido — unicast off ou entrypoint não gerou)")
     print()
 
-    print("⚠️  AVISO: Humble (robô) ↔ Jazzy (PC) não é oficialmente compatível.")
-    print("   Se a checagem falhar, considere usar a imagem Humble no PC.")
+    if distro != "humble":
+        print("⚠️  AVISO: Humble (robô) ↔ Jazzy (PC) não é oficialmente compatível.")
+        print("   Se a checagem falhar, use os alvos `make robot-*-humble` (ou `make cin-*`).")
     print("   Unicast: docs/ufpe/robo_real_unicast.md | geral: docs/ufpe/robo_real.md\n")
 
     return report(run(args.listen_sec, discovery_s, tuple(args.ignore_nodes), ns))
