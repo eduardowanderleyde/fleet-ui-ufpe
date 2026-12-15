@@ -1,0 +1,64 @@
+# VM Ubuntu 22.04 ARM64 (Lima) para rodar o Fleet UI contra o TurtleBot4 real no macOS.
+# Usa Docker rootful (para network_mode: host enxergar a interface bridged lima0) e
+# rede bridged no Wi-Fi en0 via socket_vmnet.
+#
+# Gerado/instalado por: docs/ufpe/mac_vm/setup_socket_vmnet.sh
+# (substitui __REPO_DIR__ pelo caminho real do clone do fleet-ui-ufpe).
+minimumLimaVersion: 2.0.0
+
+vmType: vz
+cpus: 4
+memory: "6GiB"
+disk: "24GiB"
+
+base:
+- template:_images/ubuntu-22.04
+
+mounts:
+- location: "__REPO_DIR__"
+  writable: true
+- location: "/tmp/fleet_dds"
+  writable: true
+
+networks:
+- lima: bridged
+
+containerd:
+  system: false
+  user: false
+
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends make git iproute2 iputils-ping tcpdump ca-certificates curl
+    if ! command -v docker >/dev/null 2>&1; then
+      curl -fsSL https://get.docker.com | sh
+    fi
+    usermod -aG docker "{{.User}}" || true
+    systemctl enable --now docker
+- mode: yq
+  path: /etc/systemd/system/docker.socket.d/override.conf
+  format: ini
+  expression: .Socket.SocketUser="{{.User}}"
+
+probes:
+- script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    timeout 30s bash -c "until command -v docker >/dev/null 2>&1; do sleep 2; done"
+    timeout 30s bash -c "until pgrep dockerd >/dev/null 2>&1; do sleep 2; done"
+  hint: See "/var/log/cloud-init-output.log" in the guest
+
+hostResolver:
+  hosts:
+    host.docker.internal: host.lima.internal
+
+portForwards:
+- guestPort: 5173
+  hostPort: 5173
+- guestPort: 8000
+  hostPort: 8000

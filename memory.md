@@ -21,6 +21,7 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
   - **`fleet_ws/scripts/robot_preflight.py`:** `evaluate_rate` agora valida `MIN_RATE_HZ` também em `/tb1/scan` e `/tb1/odom`; aviso de incompatibilidade Jazzy↔Humble só aparece fora do Humble.
   - **`backend/run.sh`:** faz `source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"` em vez de fixar `jazzy`.
 - **Simplificação para campo:** novos atalhos no `Makefile` já preenchidos com `ROBOT_NAMESPACE=tb1 ROBOT_IP=192.168.50.11`: `make cin-diag`, `make cin-check`, `make cin-up`, `make cin-up-terminal` (aceitam `PC_IP=...` e `ROBOT_DDS_TRACE=1`).
+- **Setup validado no macOS (Apple Silicon):** adicionados template Lima (`fleet-cin.yaml.tmpl`), script `setup_socket_vmnet.sh` e guia em `docs/ufpe/mac_vm/` (Ubuntu 22.04 ARM64 + Docker rootful + Bridged Wi-Fi `en0` via `socket_vmnet`, validado ponta a ponta com `fake_turtlebot4` + Nav2 Humble + `http://localhost:5173`).
 
 ### 2026-12-10 — Preparação para o robô real no CIn (`main` em `e1af610`)
 
