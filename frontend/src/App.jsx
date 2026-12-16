@@ -364,66 +364,78 @@ export default function App() {
       {/* ── Layout 3 colunas ─────────────────────────────────────────────────── */}
       <div className="fleet-main-grid" style={{ display: 'grid', gap: '0.6rem', flex: 1, minHeight: 0, padding: '0.5rem 0.75rem 0.5rem' }}>
 
-        {/* Coluna esquerda: formulário */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', overflowY: 'auto', paddingRight: '0.2rem', minHeight: 0 }}>
-          {robotLink.status.robot_mode
-            ? <RobotPanel link={robotLink} />
-            : <SimulationPanel sim={sim} externalSim={nav2Ok && !sim.status.running} />}
+        {/* Coluna esquerda: formulário + barra de ação fixa no rodapé */}
+        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', overflowY: 'auto', paddingRight: '0.2rem', flex: 1, minHeight: 0, paddingBottom: '0.5rem' }}>
+            {robotLink.status.robot_mode
+              ? <RobotPanel link={robotLink} />
+              : <SimulationPanel sim={sim} externalSim={nav2Ok && !sim.status.running} />}
 
-          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: color.textMuted, flexShrink: 0 }}>Configuração</span>
-          <ConfigForm
-            cfg={cfg}
-            onChange={setCfg}
-            currentPose={pose}
-            routeNames={routes}
-            routesLoading={routesLoading}
-            routesError={routesError}
-            onRefreshRoutes={refreshRoutes}
-            routePoses={cfg.command === 'replay' ? replayPoses : []}
-            robotMode={robotMode}
-          />
+            <ConfigForm
+              cfg={cfg}
+              onChange={setCfg}
+              currentPose={pose}
+              routeNames={routes}
+              routesLoading={routesLoading}
+              routesError={routesError}
+              onRefreshRoutes={refreshRoutes}
+              routePoses={cfg.command === 'replay' ? replayPoses : []}
+              robotMode={robotMode}
+            />
+          </div>
 
-          {!isConnected && (
-            <div role="status" style={{ color: color.warning, fontSize: '0.82rem', padding: '0.5rem 0.75rem', background: 'rgba(251,191,36,0.08)', borderRadius: '6px', border: '1px solid rgba(251,191,36,0.2)' }}>
-              ⚠ {robotMode ? 'Conecte o robô no painel “Robô real” antes de executar.' : 'Conecte um robô antes de executar.'}
-            </div>
-          )}
-          {isConnected && !nav2Ok && (
-            <div role="status" style={{ color: color.warning, fontSize: '0.82rem', padding: '0.5rem 0.75rem', background: 'rgba(251,191,36,0.08)', borderRadius: '6px', border: '1px solid rgba(251,191,36,0.2)' }}>
-              ⚠ Nav2 offline — aguarda ~60s após o Terminal 2.
-            </div>
-          )}
-          {error && <div role="alert" style={{ color: color.danger, fontSize: '0.82rem', padding: '0.5rem 0.75rem', background: 'rgba(248,113,113,0.1)', borderRadius: '6px' }}>{error}</div>}
-          {replayOffMap && (
-            <div role="status" style={{ color: color.warning, fontSize: '0.82rem', padding: '0.5rem 0.75rem', background: 'rgba(251,191,36,0.08)', borderRadius: '6px', border: '1px solid rgba(251,191,36,0.2)' }}>
-              ⚠ {routeOutside} ponto(s) da rota “{cfg.route}” ficam fora do mapa atual — ela é de outro mundo. Escolha outra rota ou suba o mundo certo.
-            </div>
-          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', flexShrink: 0, paddingTop: '0.55rem', borderTop: `1px solid ${color.borderDark}`, background: color.bgApp }}>
+            {!isConnected && (
+              <div role="status" style={{ color: color.warning, fontSize: '0.78rem', padding: '0.45rem 0.65rem', background: 'rgba(251,191,36,0.08)', borderRadius: '7px', border: '1px solid rgba(251,191,36,0.2)' }}>
+                ⚠ {robotMode ? 'Conecte o robô no painel “Robô real” antes de executar.' : 'Conecte um robô antes de executar.'}
+              </div>
+            )}
+            {isConnected && !nav2Ok && (
+              <div role="status" style={{ color: color.warning, fontSize: '0.78rem', padding: '0.45rem 0.65rem', background: 'rgba(251,191,36,0.08)', borderRadius: '7px', border: '1px solid rgba(251,191,36,0.2)' }}>
+                ⚠ Nav2 offline — aguarda ~60s após o Terminal 2.
+              </div>
+            )}
+            {error && <div role="alert" style={{ color: color.danger, fontSize: '0.78rem', padding: '0.45rem 0.65rem', background: 'rgba(248,113,113,0.1)', borderRadius: '7px' }}>{error}</div>}
+            {replayOffMap && (
+              <div role="status" style={{ color: color.warning, fontSize: '0.78rem', padding: '0.45rem 0.65rem', background: 'rgba(251,191,36,0.08)', borderRadius: '7px', border: '1px solid rgba(251,191,36,0.2)' }}>
+                ⚠ {routeOutside} ponto(s) da rota “{cfg.route}” ficam fora do mapa atual — ela é de outro mundo. Escolha outra rota ou suba o mundo certo.
+              </div>
+            )}
 
-          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-            {/* Navegar rota — percorre waypoints sem gravar */}
-            {cfg.command === 'record' && (
-              <button onClick={navigateRoute}
-                disabled={navigating || running || !isConnected || !cfg.points.length}
-                title="Percorre os waypoints sem gravar bag — teste rápido"
-                style={btn(
-                  navigating || running || !isConnected || !cfg.points.length ? color.bgDisabled : color.indigoDark,
-                  color.indigoLight,
-                  navigating || running || !isConnected || !cfg.points.length
-                )}>
-                {navigating ? '⏳ Navegando…' : '→ Navegar rota'}
+            <div style={{ display: 'flex', gap: '0.45rem' }}>
+              {/* Navegar rota — percorre waypoints sem gravar */}
+              {cfg.command === 'record' && (
+                <button onClick={navigateRoute}
+                  disabled={navigating || running || !isConnected || !cfg.points.length}
+                  title="Percorre os waypoints sem gravar bag — teste rápido"
+                  style={{
+                    ...btn(
+                      navigating || running || !isConnected || !cfg.points.length ? color.bgDisabled : color.indigoDark,
+                      color.indigoLight,
+                      navigating || running || !isConnected || !cfg.points.length
+                    ),
+                    flex: 1,
+                    fontSize: '0.8rem',
+                    padding: '0.5rem 0.6rem',
+                  }}>
+                  {navigating ? '⏳ Navegando…' : '→ Navegar'}
+                </button>
+              )}
+
+              {/* Executar record/replay com coleta */}
+              <button onClick={run} disabled={running || navigating || !isConnected || replayOffMap}
+                style={{
+                  ...btn(running || navigating || !isConnected || replayOffMap ? color.brandBg : color.brandDark, color.brand, running || navigating || !isConnected || replayOffMap),
+                  flex: 1,
+                  padding: '0.52rem 0.75rem',
+                }}>
+                {running ? '⏳ A executar…' : `▶ Executar ${cfg.command}`}
               </button>
-            )}
-
-            {/* Executar record/replay com coleta */}
-            <button onClick={run} disabled={running || navigating || !isConnected || replayOffMap}
-              style={btn(running || navigating || !isConnected || replayOffMap ? color.brandBg : color.brandDark, color.brand, running || navigating || !isConnected || replayOffMap)}>
-              {running ? '⏳ A executar…' : `▶ Executar ${cfg.command}`}
-            </button>
-            {running && (
-              <button onClick={stopRun} disabled={stopping}
-                style={btn(color.dangerBg, color.danger)}>{stopping ? '⏳ Parando…' : '■ Parar'}</button>
-            )}
+              {running && (
+                <button onClick={stopRun} disabled={stopping}
+                  style={{ ...btn(color.dangerBg, color.danger), padding: '0.52rem 0.75rem' }}>{stopping ? '⏳ Parando…' : '■ Parar'}</button>
+              )}
+            </div>
           </div>
         </div>
 

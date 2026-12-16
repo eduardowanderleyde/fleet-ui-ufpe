@@ -1,15 +1,15 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { ROBOTS, SHAPES } from '../hooks/useSimulation'
 
 const S = {
-  box:    { background: '#161a22', border: '1px solid #2a3142', borderRadius: '8px', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  title:  { fontSize: '0.8rem', fontWeight: 600, color: '#8b92a8' },
-  select: { background: '#0d0f14', border: '1px solid #2a3142', borderRadius: '6px', color: '#e6e9ef', padding: '0.4rem 0.6rem', fontSize: '0.85rem', outline: 'none', width: '100%', boxSizing: 'border-box' },
-  log:    { background: '#0d0f14', border: '1px solid #2a3142', borderRadius: '6px', padding: '0.4rem 0.55rem', fontSize: '0.68rem', fontFamily: 'monospace', color: '#8b92a8', maxHeight: '110px', overflowY: 'auto', whiteSpace: 'pre-wrap' },
+  box:    { background: '#161a22', border: '1px solid #242b3a', borderRadius: '10px', padding: '0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  title:  { fontSize: '0.76rem', fontWeight: 600, color: '#94a3b8' },
+  select: { background: '#0d0f14', border: '1px solid #262e40', borderRadius: '7px', color: '#e6e9ef', padding: '0.38rem 0.55rem', fontSize: '0.82rem', outline: 'none', width: '100%', boxSizing: 'border-box' },
+  log:    { background: '#0d0f14', border: '1px solid #242b3a', borderRadius: '6px', padding: '0.4rem 0.55rem', fontSize: '0.68rem', fontFamily: 'monospace', color: '#8b92a8', maxHeight: '110px', overflowY: 'auto', whiteSpace: 'pre-wrap' },
 }
 
 function btn(bg, color, disabled = false) {
-  return { background: bg, color, border: `1px solid ${color}`, borderRadius: '8px', padding: '0.45rem 0.9rem', fontSize: '0.85rem', fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, fontFamily: 'inherit', width: '100%' }
+  return { background: bg, color, border: `1px solid ${color}`, borderRadius: '8px', padding: '0.45rem 0.9rem', fontSize: '0.82rem', fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, fontFamily: 'inherit', width: '100%' }
 }
 
 function statusLine(status) {
@@ -23,12 +23,39 @@ function statusLine(status) {
 // run_all.sh). Iniciar outra simulação aqui sobreporia as duas no mesmo ROS.
 export default function SimulationPanel({ sim, externalSim = false }) {
   const { status, actionError, starting, start, stop, shape, setShape, dispatch } = sim
+  const [expanded, setExpanded] = useState(false)
   const st = statusLine(status)
   const activeRobots = status.robots?.length ? status.robots : ROBOTS
 
+  if (externalSim && !status.running && !expanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        style={{
+          ...S.box,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0.5rem 0.75rem',
+          cursor: 'pointer',
+          textAlign: 'left',
+          width: '100%',
+        }}>
+        <span style={S.title}>Missão Coordenada</span>
+        <span style={{ fontSize: '0.68rem', color: '#fbbf24', fontFamily: 'JetBrains Mono, monospace' }}>externa ▾</span>
+      </button>
+    )
+  }
+
   return (
     <div style={S.box}>
-      <span style={S.title}>Missão Coordenada</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={S.title}>Missão Coordenada</span>
+        {externalSim && !status.running && (
+          <button type="button" onClick={() => setExpanded(false)} style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.7rem', padding: 0, cursor: 'pointer' }}>recolher ▴</button>
+        )}
+      </div>
 
       {!status.running && (
         <select value={shape} onChange={e => setShape(e.target.value)} style={S.select}>

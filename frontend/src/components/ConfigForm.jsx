@@ -17,30 +17,51 @@ const ALL_TOPICS = [
 export const ROBOT_TOPICS = ['scan', 'odom', 'amcl_pose']
 
 const S = {
-  label:    { fontSize: '0.72rem', fontWeight: 600, color: '#8b92a8', marginBottom: '0.3rem', display: 'block' },
-  input:    { background: '#0d0f14', border: '1px solid #2a3142', borderRadius: '6px', color: '#e6e9ef', padding: '0.4rem 0.6rem', fontSize: '0.85rem', outline: 'none', fontFamily: 'monospace', width: '100%', boxSizing: 'border-box' },
-  numInput: { background: '#0d0f14', border: '1px solid #2a3142', borderRadius: '6px', color: '#e6e9ef', padding: '0.4rem 0.5rem', fontSize: '0.82rem', outline: 'none', fontFamily: 'monospace', width: '70px', textAlign: 'center' },
-  select:   { background: '#0d0f14', border: '1px solid #2a3142', borderRadius: '6px', color: '#e6e9ef', padding: '0.4rem 0.6rem', fontSize: '0.85rem', outline: 'none', width: '100%', boxSizing: 'border-box' },
-  section:  { background: '#161a22', border: '1px solid #2a3142', borderRadius: '8px', padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' },
-  row:      { display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-start' },
-  field:    { display: 'flex', flexDirection: 'column', flex: 1 },
+  label:    { fontSize: '0.73rem', fontWeight: 600, color: '#94a3b8', display: 'block', letterSpacing: '0.01em' },
+  input:    { background: '#0d0f14', border: '1px solid #262e40', borderRadius: '7px', color: '#e6e9ef', padding: '0.42rem 0.6rem', fontSize: '0.82rem', outline: 'none', fontFamily: 'JetBrains Mono, monospace', width: '100%', boxSizing: 'border-box' },
+  numInput: { background: '#0d0f14', border: '1px solid #262e40', borderRadius: '6px', color: '#e6e9ef', padding: '0.35rem 0.35rem', fontSize: '0.78rem', outline: 'none', fontFamily: 'JetBrains Mono, monospace', width: '100%', textAlign: 'center', boxSizing: 'border-box' },
+  select:   { background: '#0d0f14', border: '1px solid #262e40', borderRadius: '7px', color: '#e6e9ef', padding: '0.4rem 0.55rem', fontSize: '0.82rem', outline: 'none', width: '100%', boxSizing: 'border-box' },
+  section:  { background: '#161a22', border: '1px solid #242b3a', borderRadius: '10px', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' },
+  divider:  { height: '1px', background: '#202636', margin: '0.1rem 0' },
+  field:    { display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1 },
 }
 
 function btn(bg, color, disabled = false) {
-  return { background: bg, color, border: `1px solid ${color}`, borderRadius: '8px', padding: '0.45rem 0.9rem', fontSize: '0.85rem', fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, fontFamily: 'inherit' }
+  return { background: bg, color, border: `1px solid ${color}`, borderRadius: '7px', padding: '0.4rem 0.8rem', fontSize: '0.8rem', fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, fontFamily: 'inherit' }
 }
 
 function CmdToggle({ value, onChange }) {
-  const base = { padding: '0.4rem 1.2rem', fontSize: '0.85rem', fontWeight: 600, border: 'none', cursor: 'pointer', fontFamily: 'inherit' }
   const labels = { record: 'Gravar', replay: 'Reproduzir' }
   return (
-    <div style={{ display: 'flex', flexShrink: 0, borderRadius: '8px', overflow: 'hidden', border: '1px solid #2a3142', alignSelf: 'flex-start' }}>
-      {['record', 'replay'].map(cmd => (
-        <button key={cmd} onClick={() => onChange(cmd)}
-          style={{ ...base, background: value === cmd ? '#065f46' : '#161a22', color: value === cmd ? '#6ee7b7' : '#8b92a8' }}>
-          {cmd === 'record' ? '⏺' : '▶'} {labels[cmd]}
-        </button>
-      ))}
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', padding: '3px', borderRadius: '9px', background: '#0d0f14', border: '1px solid #242b3a' }}>
+      {['record', 'replay'].map(cmd => {
+        const active = value === cmd
+        return (
+          <button
+            key={cmd}
+            type="button"
+            onClick={() => onChange(cmd)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.35rem',
+              padding: '0.42rem 0.5rem',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              borderRadius: '6px',
+              border: active ? '1px solid rgba(110, 231, 183, 0.35)' : '1px solid transparent',
+              background: active ? '#065f46' : 'transparent',
+              color: active ? '#6ee7b7' : '#8b92a8',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}>
+            <span aria-hidden="true" style={{ fontSize: '0.72rem' }}>{cmd === 'record' ? '⏺' : '▶'}</span>
+            <span>{labels[cmd]}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -51,17 +72,19 @@ function RoutePointsView({ poses }) {
   if (!poses?.length) return null
   const legs = poses.map((p, i) => i === 0 ? 0 : Math.hypot(p[0] - poses[i - 1][0], p[1] - poses[i - 1][1]))
   const total = legs.reduce((a, b) => a + b, 0)
-  const num = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.15rem', height: '1.15rem', borderRadius: '50%', background: '#6366f1', color: '#fff', fontSize: '0.66rem', fontWeight: 700 }
+  const num = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1.1rem', height: '1.1rem', borderRadius: '50%', background: '#4f46e5', color: '#eef2ff', fontSize: '0.64rem', fontWeight: 700, flexShrink: 0 }
   return (
-    <div aria-label="Pontos da rota" style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.35rem' }}>
+    <div aria-label="Pontos da rota" style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', marginTop: '0.25rem', padding: '0.5rem 0.55rem', background: '#0d0f14', border: '1px solid #202636', borderRadius: '8px' }}>
       {poses.map((p, i) => (
-        <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.3rem minmax(0, 1fr) auto', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontFamily: 'monospace', color: '#a0aec0' }}>
+        <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.25rem minmax(0, 1fr) auto', alignItems: 'center', gap: '0.35rem', fontSize: '0.69rem', fontFamily: 'JetBrains Mono, monospace', color: '#cbd5e1' }}>
           <span style={num}>{i + 1}</span>
           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>({p[0].toFixed(2)}, {p[1].toFixed(2)})</span>
-          <span style={{ color: '#6b7280' }}>{i === 0 ? 'início' : `+${legs[i].toFixed(1)} m`}</span>
+          <span style={{ color: i === 0 ? '#6ee7b7' : '#64748b', fontSize: '0.66rem' }}>{i === 0 ? 'início' : `+${legs[i].toFixed(1)} m`}</span>
         </div>
       ))}
-      <span style={{ fontSize: '0.7rem', color: '#8b92a8', textAlign: 'right' }}>total {total.toFixed(1)} m</span>
+      <div style={{ borderTop: '1px solid #1e2535', marginTop: '0.15rem', paddingTop: '0.25rem', display: 'flex', justifyContent: 'flex-end' }}>
+        <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontFamily: 'JetBrains Mono, monospace', fontWeight: 600 }}>total {total.toFixed(1)} m</span>
+      </div>
     </div>
   )
 }
@@ -108,10 +131,10 @@ function XYYaw({ value, onChange, label }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
       {label && <span style={S.label}>{label}</span>}
-      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.4rem' }}>
         {['x', 'y', 'yaw'].map((lbl, i) => (
-          <div key={lbl} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.1rem' }}>
-            <span style={{ fontSize: '0.65rem', color: '#4b5563' }}>{lbl}</span>
+          <div key={lbl} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.12rem' }}>
+            <span style={{ fontSize: '0.64rem', color: '#64748b', fontFamily: 'JetBrains Mono, monospace' }}>{lbl}</span>
             <input type="number" step="0.1" value={value[i]} onChange={e => update(i, e.target.value)} style={S.numInput} />
           </div>
         ))}
@@ -149,32 +172,31 @@ export default function ConfigForm({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
 
       <div style={S.section}>
-        <div style={S.row}>
-          <div style={S.field}>
-            <span style={S.label}>Comando</span>
-            <CmdToggle value={cfg.command} onChange={v => set('command', v)} />
+        <CmdToggle value={cfg.command} onChange={v => set('command', v)} />
+
+        {!robotMode && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <span style={S.label}>Robô</span>
+            <select value={cfg.robot} onChange={e => set('robot', e.target.value)} style={{ ...S.select, width: '120px', padding: '0.32rem 0.5rem' }}>
+              <option value="default">único</option>
+              <option value="tb1">tb1</option>
+              <option value="tb2">tb2</option>
+            </select>
           </div>
-          {!robotMode && (
-            <div style={{ ...S.field, flex: '0 0 110px' }}>
-              <span style={S.label}>Robô</span>
-              <select value={cfg.robot} onChange={e => set('robot', e.target.value)} style={S.select}>
-                <option value="default">único</option>
-                <option value="tb1">tb1</option>
-                <option value="tb2">tb2</option>
-              </select>
-            </div>
-          )}
-        </div>
+        )}
+
+        <div style={S.divider} />
+
         <div style={S.field}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={S.label}>{cfg.command === 'replay' ? 'Rota para replay' : 'Nome da rota'}</span>
             {cfg.command === 'replay' && (
               <button onClick={onRefreshRoutes} disabled={routesLoading}
-                style={{ background: 'none', border: 'none', color: routesLoading ? '#4b5563' : '#6366f1', cursor: routesLoading ? 'not-allowed' : 'pointer', fontSize: '0.72rem', padding: 0 }}>
-                {routesLoading ? 'carregando...' : 'atualizar'}
+                style={{ background: 'none', border: 'none', color: routesLoading ? '#4b5563' : '#818cf8', cursor: routesLoading ? 'not-allowed' : 'pointer', fontSize: '0.7rem', padding: 0 }}>
+                {routesLoading ? 'carregando…' : 'atualizar'}
               </button>
             )}
           </div>
@@ -195,40 +217,50 @@ export default function ConfigForm({
       </div>
 
       <div style={S.section}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-          <input type="checkbox" checked={cfg.collect} onChange={e => set('collect', e.target.checked)} style={{ accentColor: '#6ee7b7', width: 16, height: 16 }} />
-          <span style={{ fontSize: '0.85rem', color: cfg.collect ? '#6ee7b7' : '#8b92a8', fontWeight: 600 }}>Gravar bag</span>
-        </label>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
+            <input type="checkbox" checked={cfg.collect} onChange={e => set('collect', e.target.checked)} style={{ accentColor: '#6ee7b7', width: 15, height: 15, margin: 0 }} />
+            <span style={{ fontSize: '0.8rem', color: cfg.collect ? '#6ee7b7' : '#8b92a8', fontWeight: 600 }}>Gravar bag</span>
+          </label>
+          {cfg.collect && !robotMode && (
+            <span style={{ fontSize: '0.68rem', color: '#64748b', fontFamily: 'JetBrains Mono, monospace' }}>
+              {cfg.topics.length}/{ALL_TOPICS.length}
+            </span>
+          )}
+        </div>
         {cfg.collect && robotMode && (
-          <span aria-label="Tópicos gravados" style={{ fontSize: '0.75rem', color: '#a0aec0' }}>
-            Grava <code>{ROBOT_TOPICS.join(', ')}</code>: laser, rodas e a posição no mapa (de onde sai o CSV).
+          <span aria-label="Tópicos gravados" style={{ fontSize: '0.73rem', color: '#a0aec0', lineHeight: 1.4 }}>
+            Grava <code>{ROBOT_TOPICS.join(', ')}</code>: laser, rodas e posição no mapa (de onde sai o CSV).
           </span>
         )}
         {cfg.collect && !robotMode && (
-          <div>
-            <span style={S.label}>Tópicos</span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              {ALL_TOPICS.map(({ id, desc }) => (
-                <label key={id} title={desc} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer',
-                  background: cfg.topics.includes(id) ? 'rgba(99,102,241,0.12)' : 'transparent',
-                  border: `1px solid ${cfg.topics.includes(id) ? '#6366f1' : '#2a3142'}`,
-                  borderRadius: '6px', padding: '0.3rem 0.65rem' }}>
-                  <input type="checkbox" checked={cfg.topics.includes(id)} onChange={() => toggleTopic(id)} style={{ accentColor: '#6366f1', margin: 0, flexShrink: 0 }} />
-                  <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                    <span style={{ fontSize: '0.82rem', color: cfg.topics.includes(id) ? '#e6e9ef' : '#8b92a8', fontFamily: 'monospace', overflowWrap: 'anywhere' }}>{id}</span>
-                    <span style={{ fontSize: '0.72rem', color: '#4b5563' }}>{desc}</span>
-                  </span>
-                </label>
-              ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+              {ALL_TOPICS.map(({ id, desc }) => {
+                const checked = cfg.topics.includes(id)
+                return (
+                  <label key={id} title={desc} style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.32rem',
+                    cursor: 'pointer',
+                    background: checked ? 'rgba(99,102,241,0.16)' : '#0d0f14',
+                    border: `1px solid ${checked ? '#6366f1' : '#242b3a'}`,
+                    borderRadius: '6px',
+                    padding: '0.24rem 0.48rem',
+                    maxWidth: '100%',
+                  }}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleTopic(id)} style={{ accentColor: '#6366f1', margin: 0, width: 12, height: 12, flexShrink: 0 }} />
+                    <span style={{ fontSize: '0.7rem', color: checked ? '#e6e9ef' : '#64748b', fontFamily: 'JetBrains Mono, monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{id}</span>
+                  </label>
+                )
+              })}
             </div>
             {cfg.topics.includes('ble_rssi') && (
-              <div style={{ marginTop: '0.5rem' }}>
+              <div style={{ marginTop: '0.2rem' }}>
                 <span style={S.label}>Endereço BLE alvo</span>
                 <input value={cfg.ble_target_address || ''} onChange={e => set('ble_target_address', e.target.value)}
-                  placeholder="AA:BB:CC:DD:EE:FF" style={{ ...S.input, fontFamily: 'monospace' }} />
-                <span style={{ fontSize: '0.68rem', color: '#4b5563' }}>
-                  Seta via ros2 param set antes de rodar — ble_rssi_publisher já precisa estar de pé.
-                </span>
+                  placeholder="AA:BB:CC:DD:EE:FF" style={{ ...S.input, fontFamily: 'JetBrains Mono, monospace', marginTop: '0.2rem' }} />
               </div>
             )}
           </div>
@@ -236,23 +268,17 @@ export default function ConfigForm({
       </div>
 
       <div style={S.section}>
-        <span style={S.label}>Rótulo da execução <span style={{ color: '#4b5563', fontWeight: 400 }}>— opcional</span></span>
-        <input value={cfg.run_label || ''} onChange={e => set('run_label', e.target.value)}
-          placeholder="ex.: moto-moto, homogênea" style={S.input} />
-      </div>
-
-      <div style={S.section}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={S.label}>Pose inicial</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             {currentPose?.valid && (
-              <span style={{ fontSize: '0.7rem', color: '#4b5563', fontFamily: 'monospace' }}>
+              <span style={{ fontSize: '0.67rem', color: '#64748b', fontFamily: 'JetBrains Mono, monospace' }}>
                 ({currentPose.x.toFixed(2)}, {currentPose.y.toFixed(2)})
               </span>
             )}
             <button onClick={usarPoseAtual} disabled={!currentPose?.valid}
-              style={{ ...btn('#161a22', currentPose?.valid ? '#6366f1' : '#2a3142', !currentPose?.valid), fontSize: '0.72rem', padding: '0.2rem 0.55rem' }}>
-              ⊕ Pose atual
+              style={{ ...btn('#0d0f14', currentPose?.valid ? '#818cf8' : '#2a3142', !currentPose?.valid), fontSize: '0.7rem', padding: '0.18rem 0.48rem' }}>
+              ⊕ Atual
             </button>
           </div>
         </div>

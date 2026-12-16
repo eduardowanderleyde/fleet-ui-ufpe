@@ -81,6 +81,9 @@ services:
       NAV2_CONTROLLER: ${NAV2_CONTROLLER:-}
   frontend:
     <<: *robot-common
+    volumes:
+      - ./docker:/workspace/docker:ro
+      - ./frontend/src:/workspace/frontend/src:ro
     command: ["bash", "/workspace/docker/run-frontend.sh"]
     environment:
       <<: *robot-env
