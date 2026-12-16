@@ -10,6 +10,24 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
+### 2026-12-16 — Revisão da dissertação + campanha longa na VPS (sessão Claude na VPS)
+
+> Seção atualizada ao longo da sessão. Última atualização: 16/12 ~19h (Recife).
+
+- **Crítica da dissertação** (branch `dissertacao-revisao-2026-12-15` do repo `fleet-ui`): o tema é repetibilidade de navegação (o BLE é só estudo de caso). Pontos fracos: a campanha principal tem **0,83 m / 17 s**, a simulação parte de pose idêntica (10⁻¹⁸ m), o limiar de 25 cm é frouxo para essa rota, a **H4 não foi medida** e a Tab. 3.1 só comparava com não concorrentes.
+- **Branch `dissertacao-melhorias-2026-12-16`** (repo `fleet-ui`, commit `67e7958`, no GitHub; clone na VPS em `~/apps/fleet-ui-dissertacao-vps`). Compila sem erros, 117 págs.:
+  - nova **Seção 4.1 "Visão Geral Intuitiva"** (Docker, compose em camadas, `make cin-*`, DDS unicast, XML comentado);
+  - **Tab. 3.1** com Open-RMF, Arena-Rosnav 2.0, BARN e MRPB (refs conferidas em arXiv/DBLP) e parágrafo de comparação reescrito;
+  - fora a epígrafe "de Max Planck"; "crise" → "problema de orquestração experimental"; "frota heterogênea" → "um ou mais robôs"; H1 curta; contribuições de engenharia em 3 itens; resumo com Jazzy (sim) / Humble (robô).
+  - Falta o Eduardo revisar e decidir se faz merge na branch dele / sobe no Overleaf.
+- **Ficha da sexta 18/12** (`~/apps/dissertacao-rascunhos/ficha_sexta_18_12.pdf`, 3 págs., complementa o roteiro): Parte A = 5–10 voltas iguais com START marcado com fita e **distância ao ponto final medida com fita métrica**; Parte B = tempos T1–T3 da Bia e da Fernanda + pedidos de ajuda (evidência para H4); Parte C = **questionário SUS** (imprimir 2×).
+- **Campanha longa na VPS (simulação, domínio 42)**: rota `percurso_cbsoft` (~96 m, ~387 s) × 10 replays com relaunch completo por replay, mundo `cbsoft_open` + AMCL.
+  - Script temporário fora do repo: `~/apps/campanha-longa/run_relaunch_cbsoft.py` (cópia de `run_relaunch_campaign.py` com `world:=cbsoft_open localization:=amcl headless:=True` e timeouts maiores). Log: `~/apps/campanha-longa/run.log`.
+  - 1ª tentativa gravou só `/odom` (sem posição no mapa nem ground truth): guardada em `fleet_ws/collections/campanha_longa_2026-12-16_sem_gt/`. Prévia com 2 voltas: RMSE vs ref. **82,8 cm** e erro final **1,10 m** em `/odom` (inconclusivo, porque é odometria pura em 96 m).
+  - **2ª tentativa (em andamento)** grava `scan odom imu amcl_pose ground_truth_pose_clean`; saída em `fleet_ws/collections/campanha_longa_2026-12-16/`, análise automática com `--trajectory-topic amcl_pose`. Comparar também com ground truth (`analyze_ground_truth_campaign.py`).
+  - Pegadinhas: `collections/default` é do root (rodar o contêiner como root e fazer `chown 1000:1000` no fim); o `experiment_repeatability.py` em modo AMCL precisa de `amcl_pose` explícito em `--topics` (`/pose` vem vazio).
+- **Próximo passo**: terminar a campanha → RMSE (AMCL e ground truth) → decidir se entra no Cap. 8 (cenários: erro < 25 cm reforça H2; > 25 cm vira análise do crescimento do erro e reforça H3).
+
 ### 2026-12-15 — Revisão pré-campo para teste de sexta 18/12 (`fix/revisao-teste-sexta`)
 
 - **Bugs críticos encontrados e corrigidos (funcionam com `git pull`, sem rebuild no CIn):**
