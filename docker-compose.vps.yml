@@ -1,0 +1,26 @@
+# Override para simulação cbsoft-up na VPS:
+# - Trava backend e frontend em 127.0.0.1 (zero exposição pública; acesso via túnel SSH).
+# - Limita RAM/CPU para proteger os demais serviços da VPS.
+services:
+  sim:
+    mem_limit: 2600m
+    cpus: 2.0
+  fleet:
+    mem_limit: 512m
+    cpus: 0.5
+  backend:
+    mem_limit: 512m
+    cpus: 0.5
+    command:
+      - bash
+      - -c
+      - "sleep ${BACKEND_START_DELAY:-22} && cd /workspace && source /opt/ros/jazzy/setup.bash && source fleet_ws/install/setup.bash && exec uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000"
+  frontend:
+    mem_limit: 512m
+    cpus: 0.5
+    command:
+      - bash
+      - -c
+      - "cd /workspace && exec npm --prefix frontend run dev -- --host 127.0.0.1"
+    volumes:
+      - ./frontend/src:/workspace/frontend/src:ro
