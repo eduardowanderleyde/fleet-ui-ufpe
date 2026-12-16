@@ -12,7 +12,7 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ### 2026-12-16 — Revisão da dissertação + campanha longa na VPS (sessão Claude na VPS)
 
-> Seção atualizada ao longo da sessão. Última atualização: 16/12 18h55 (Recife).
+> Seção atualizada ao longo da sessão. Última atualização: 16/12 ~20h30 (Recife).
 
 - **Crítica da dissertação** (branch `dissertacao-revisao-2026-12-15` do repo `fleet-ui`): o tema é repetibilidade de navegação (o BLE é só estudo de caso). Pontos fracos: a campanha principal tem **0,83 m / 17 s**, a simulação parte de pose idêntica (10⁻¹⁸ m), o limiar de 25 cm é frouxo para essa rota, a **H4 não foi medida** e a Tab. 3.1 só comparava com não concorrentes.
 - **Branch `dissertacao-melhorias-2026-12-16`** (repo `fleet-ui`, commit `67e7958`, no GitHub; clone na VPS em `~/apps/fleet-ui-dissertacao-vps`). Compila sem erros, 117 págs.:
@@ -27,7 +27,13 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
   - 18h55: volta 1 da 2ª tentativa OK, com o bag contendo `/amcl_pose` (398 msgs) e `/ground_truth_pose_clean` (23.040 msgs). Previsão de fim das 10 voltas: ~20h10.
   - **2ª tentativa (em andamento)** grava `scan odom imu amcl_pose ground_truth_pose_clean`; saída em `fleet_ws/collections/campanha_longa_2026-12-16/`, análise automática com `--trajectory-topic amcl_pose`. Comparar também com ground truth (`analyze_ground_truth_campaign.py`).
   - Pegadinhas: `collections/default` é do root (rodar o contêiner como root e fazer `chown 1000:1000` no fim); o `experiment_repeatability.py` em modo AMCL precisa de `amcl_pose` explícito em `--topics` (`/pose` vem vazio).
-- **Próximo passo**: terminar a campanha → RMSE (AMCL e ground truth) → decidir se entra no Cap. 8 (cenários: erro < 25 cm reforça H2; > 25 cm vira análise do crescimento do erro e reforça H3).
+- **RESULTADO da campanha longa (10/10 voltas OK, ~20h10)**, com análise própria em `~/apps/campanha-longa/analise_longa.py` (saída `analise_longa.json`) e figura `figura_longa.py` → `overlay_longa_gt.png`. Contra o `replay_01`, N=9, IC 95%:
+  - Ground truth: RMSE (tempo normalizado, métrica de QA2) **10,99 cm [9,76; 12,21]**, máx. 13,42; desvio lateral (cross-track) RMSE **7,67 cm**; maior desvio pontual 30,17 cm (na curva); erro final **3,93 cm**. Duração 401,9 ± 3,3 s (CV 0,81%). Caminho 96,11 m.
+  - Pelo AMCL: RMSE em tempo normalizado **41,59 cm**, inflado porque `/amcl_pose` sai a ~1 Hz com saltos; o desvio lateral pelo AMCL (7,37 cm) bate com o GT. AMCL vs GT: erro médio de 18,2 cm por volta.
+  - Conclusão: **H2 vale também em 96 m** (tudo < 25 cm). Lição: em rota longa com AMCL, usar desvio lateral ou GT, e não o RMSE em tempo normalizado do `analyze_runs.py` sobre `amcl_pose`.
+  - Entrou no Cap. 8 como `\subsection{Campanha Complementar em Rota Longa}` (`sec:res_rota_longa`, Tab. 8.6, Fig. 8.4) na branch `dissertacao-melhorias-2026-12-16` (fleet-ui), 118 págs., compila limpo.
+- **Próximo passo**: o Eduardo revisa a branch `dissertacao-melhorias-2026-12-16`; depois do teste de 18/12, preencher a Seção 8.9 com os dados reais (ficha: voltas + fita métrica + SUS). Opcional: levar `analise_longa.py` (desvio lateral) para `fleet_ws/scripts/`.
+- (antigo) Próximo passo: terminar a campanha → RMSE (AMCL e ground truth) → decidir se entra no Cap. 8 (cenários: erro < 25 cm reforça H2; > 25 cm vira análise do crescimento do erro e reforça H3).
 
 ### 2026-12-15 — Revisão pré-campo para teste de sexta 18/12 (`fix/revisao-teste-sexta`)
 
