@@ -98,3 +98,14 @@ ssh -o ClearAllForwardings=yes fleet-vps "cd /home/eduardo/apps/fleet-ui-ufpe &&
   - **P07:** corrigido no `Makefile` (15/12, cria pastas com usuário do host antes do `docker compose up`).
   - **P06:** completar problemas da 1ª semana em `docs/ufpe/REGISTRO-PROBLEMAS.md`.
   - Leitura BLE embarcada no robô (hoje feita no PC Windows + celulares com nRF Connect).
+
+## Rumo do projeto pós-defesa (decidido com o Eduardo em 16/12/2026)
+
+Posicionamento: **não competir como gerenciador de frota** (Open-RMF/rmf-web, free_fleet e InOrbit já ocupam esse espaço). O diferencial do Fleet UI é ser **a ferramenta de referência para coleta automática e reproduzível de RSSI BLE com robô**. Os trabalhos parecidos (Sensors 2021, UW/TurtleBot3, arXiv com TurtleBot4+AMCL) dirigem o robô no joystick e sofrem com sincronização, velocidade e atraso do scan.
+
+Ordem combinada:
+1. **Até a defesa:** só o teste real de 18/12 → dados → dissertação. Nada de feature nova.
+2. **BLE embarcado no robô** (ESP32 ou o Raspberry do TB4) gravando RSSI e pose no mesmo relógio, no lugar do PC Windows + nRF Connect. É a prioridade técnica após a defesa.
+3. **Dataset público** (pose + RSSI + mapa `hall_cin_v4` + protocolo) para outros citarem.
+4. **Amostragem ativa:** o robô escolhe onde medir pela incerteza do mapa de sinal (uso natural dos agentes). Entra como "trabalhos futuros" na dissertação; candidato a artigo ou doutorado.
+- Carreira: os itens 2 e 3 + CI rodando a simulação a cada commit tornam o Fleet UI o projeto principal do portfólio de **DevOps/Deployment Engineer de robótica** (ROS 2 + Docker + CI/CD).
