@@ -10,6 +10,15 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
+### 2026-12-17 — Preparação final para o teste solo de 18/12
+
+- **Escopo mudou: o Eduardo vai SOZINHO** (ele + TurtleBot4 + MacBook). Sem Bia e Fernanda, então **sem Parte B (T1–T3) nem Parte C (SUS)**. A H4 continua honestamente "não avaliada" nesta sessão.
+- Foco de 18/12: (a) validar DDS unicast + MaxMessageSize/FragmentSize + pré-voo no hardware (`make cin-diag`, guardando `IpReasmFails` antes e depois; `make cin-check` com 0 falhas); (b) Parte A da ficha: série curta repetida (mín. 3, meta 5, ideal 10), START com fita em "L" + seta, **distância ao "X" medida com fita métrica**, robô volta ao START à mão; (c) se (b) rodar limpo, pelo menos 1 volta completa do `percurso_cbsoft` (~95 m) para comparar simulação × real.
+- Ambiente validado offline em 17/12 no MacBook: VM `fleet-cin` sobe em 23 s, `lima0` com 0% de perda, `fleet-ui:humble` (4,51 GB) local, 15 GB livres; `/api/robot/status` com `robot_mode: true`, `hall_cin_v4`, START `[1.022, 16.616, 0.0]`. Repos: `fleet-ui-ufpe` @ `6c736d2`, `fleet-ui-ufpe-2` @ `d0ce920`, `fleet-ui-dissertacao` @ `d578a75`.
+- No robô: backup `/etc/turtlebot4/cyclonedds_rpi.xml.bak-20261218`; adicionar `<Peer>` com o IP do `lima0` + MaxMessageSize 1400B / FragmentSize 1300B em `<General>`; manter `usb0`/`wlan0`; reiniciar o serviço `turtlebot4`; restaurar o `.bak` no fim se precisar.
+- Depois: o Eduardo manda os bags SQLite3 de `collections/default/`, as saídas de `cin-diag`/`cin-check` e a tabela da fita métrica. A análise usa `bag_to_nav_csv.py` + **desvio lateral sobre `/amcl_pose`** + erro final da fita (lição de 16/12: não confiar só no RMSE em tempo normalizado com AMCL a ~1 Hz). Preencher a Seção 8.9 e ajustar o Cap. 9 na branch `dissertacao-revisao-2026-12-15`.
+- Riscos levantados pelo Claude (VPS) em 17/12: alcance da Wi-Fi TurtleLab na rota de 95 m (o Nav2 roda no Mac, então perder a rede = perder o controle); operação solo (o Mac fica longe do robô); AMCL depois de carregar o robô à mão (reenviar a Pose inicial a cada volta); a série curta precisa de rota gravada antes.
+
 ### 2026-12-16 — Revisão da dissertação + campanha longa na VPS (sessão Claude na VPS)
 
 > Seção atualizada ao longo da sessão. Última atualização: 16/12 20h35 (Recife).
