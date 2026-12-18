@@ -68,6 +68,7 @@ DEFAULT_TRACE_FILE = "/tmp/fleet_dds/cdds.log"
 
 _FALSEY = frozenset({"false", "0", "no", "off"})
 _TRUTHY = frozenset({"true", "1", "yes", "on"})
+_ALLOW_MULTICAST_MODES = frozenset({"false", "true", "default", "spdp", "asm", "ssm"})
 _SIZE_RE = re.compile(r"^(\d+)\s*([kKmMgG]?i?[bB])$")
 
 
@@ -115,6 +116,33 @@ def multicast_disabled(env: Optional[dict] = None) -> bool:
     """Opt-in: só desliga multicast se ROBOT_DISABLE_MULTICAST for verdadeiro."""
     env = env if env is not None else os.environ
     return (env.get("ROBOT_DISABLE_MULTICAST") or "").strip().lower() in _TRUTHY
+
+
+def allow_multicast_mode(env: Optional[dict] = None) -> Optional[str]:
+    """Valor explícito para <AllowMulticast> (ex.: 'spdp', 'false') ou None (padrão).
+
+    Achado de campo no CIn-UFPE (18/12/2026):
+    - padrão (multicast ligado): RPi envia /tb1/scan em multicast 239.255.0.1 e o AP
+      TP-Link descarta pacotes grandes (~0 Hz na VM).
+    - false (ROBOT_DISABLE_MULTICAST=true): /tb1/scan chega a ~6.8 Hz, mas a base
+      Create 3 (porta efêmera 47030) depende de SPDP multicast e some (/tb1/odom 0 Hz).
+    - spdp (ROBOT_DDS_ALLOW_MULTICAST=spdp): mantém SPDP multicast para descoberta
+      e força todos os dados em unicast (/tb1/scan 6.8 Hz + /tb1/odom 19.6 Hz juntos).
+    """
+    env = env if env is not None else os.environ
+    raw = (env.get("ROBOT_DDS_ALLOW_MULTICAST") or "").strip().lower()
+    if raw:
+        if raw not in _ALLOW_MULTICAST_MODES:
+            raise ValueError(
+                f"ROBOT_DDS_ALLOW_MULTICAST inválido: '{raw}' (use spdp, false, true, default, asm ou ssm)"
+            )
+        return raw
+    raw_dis = (env.get("ROBOT_DISABLE_MULTICAST") or "").strip().lower()
+    if raw_dis == "spdp":
+        return "spdp"
+    if raw_dis in _TRUTHY:
+        return "false"
+    return None
 
 
 def small_msg_enabled(env: Optional[dict] = None) -> bool:
@@ -212,6 +240,7 @@ def build_xml(
     extra_peers: Optional[Sequence[str]] = None,
     *,
     disable_multicast: bool = False,
+    allow_multicast: Optional[str] = None,
     small_msg: bool = True,
     max_msg: str = DEFAULT_MAX_MESSAGE_SIZE,
     fragment_size: Optional[str] = None,
@@ -247,8 +276,11 @@ def build_xml(
         )
     if dont_route:
         general_parts.append("<DontRoute>true</DontRoute>")
-    if disable_multicast:
-        general_parts.append("<AllowMulticast>false</AllowMulticast>")
+    mc_mode = (allow_multicast or "").strip().lower() or ("false" if disable_multicast else "")
+    if mc_mode:
+        if mc_mode not in _ALLOW_MULTICAST_MODES:
+            raise ValueError(f"AllowMulticast inválido: '{allow_multicast}'")
+        general_parts.append(f"<AllowMulticast>{mc_mode}</AllowMulticast>")
     if small_msg:
         max_norm = normalize_size(max_msg)
         frag = normalize_size(
@@ -288,6 +320,7 @@ def write_xml(
     pc_ip: Optional[str] = None,
     extra_peers: Optional[Sequence[str]] = None,
     disable_multicast: bool = False,
+    allow_multicast: Optional[str] = None,
     small_msg: bool = True,
     max_msg: str = DEFAULT_MAX_MESSAGE_SIZE,
     dont_route: bool = True,
@@ -311,6 +344,7 @@ def write_xml(
             local,
             peers[1:],
             disable_multicast=disable_multicast,
+            allow_multicast=allow_multicast,
             small_msg=small_msg,
             max_msg=max_msg,
             dont_route=dont_route,
@@ -339,6 +373,7 @@ def write_from_env(
         pc_ip=(env.get("PC_IP") or "").strip() or None,
         extra_peers=parse_peers(env.get("ROBOT_PEERS")),
         disable_multicast=multicast_disabled(env),
+        allow_multicast=allow_multicast_mode(env),
         small_msg=small_msg_enabled(env),
         max_msg=max_message_size(env),
         dont_route=dont_route_enabled(env),
@@ -356,6 +391,7 @@ def describe_uri(uri: str) -> dict:
         "max_message_size": None,
         "fragment_size": None,
         "dont_route": None,
+        "allow_multicast": None,
         "trace_file": None,
     }
     path = uri
@@ -380,6 +416,9 @@ def describe_uri(uri: str) -> dict:
     dont = root.find("Domain/General/DontRoute")
     if dont is not None and dont.text:
         info["dont_route"] = dont.text.strip().lower() == "true"
+    allow_mc = root.find("Domain/General/AllowMulticast")
+    if allow_mc is not None and allow_mc.text:
+        info["allow_multicast"] = allow_mc.text.strip().lower()
     trace_out = root.find("Domain/Tracing/OutputFile")
     if trace_out is not None and trace_out.text:
         info["trace_file"] = trace_out.text.strip()
@@ -401,6 +440,8 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--peers", default=None, help="peers extras, vírgula (senão ROBOT_PEERS)")
     ap.add_argument("--disable-multicast", action="store_true",
                     help="seta AllowMulticast false (opt-in)")
+    ap.add_argument("--allow-multicast", default=None,
+                    help="valor explícito de AllowMulticast (ex.: spdp, false; equiv. ROBOT_DDS_ALLOW_MULTICAST)")
     ap.add_argument("--no-small-msg", action="store_true",
                     help="não seta MaxMessageSize/FragmentSize (equiv. ROBOT_DDS_SMALL_MSG=false)")
     ap.add_argument("--no-dont-route", action="store_true",
@@ -441,12 +482,16 @@ def main(argv: Optional[list] = None) -> int:
         return 2
 
     disable_mc = args.disable_multicast or multicast_disabled()
+    allow_mc = (args.allow_multicast or "").strip().lower() or allow_multicast_mode()
+    if args.disable_multicast and not args.allow_multicast:
+        allow_mc = "false"
     use_small = (not args.no_small_msg) and small_msg_enabled()
     use_dont_route = (not args.no_dont_route) and dont_route_enabled()
     use_trace = args.trace or trace_enabled()
     xml = build_xml(
         robot_ip, local_ip, extra,
         disable_multicast=disable_mc,
+        allow_multicast=allow_mc,
         small_msg=use_small,
         max_msg=max_msg,
         dont_route=use_dont_route,

@@ -206,6 +206,22 @@ class BuildXmlTests(unittest.TestCase):
             self.assertIn("/tmp/fleet_dds/cdds.log", text2)
             self.assertIn('NetworkInterface address="192.168.50.103"', text2)
 
+    def test_allow_multicast_spdp_from_env_and_describe(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "spdp.xml")
+            cu.write_from_env({
+                "ROBOT_IP": "192.168.50.11",
+                "PC_IP": "192.168.50.102",
+                "ROBOT_PEERS": "192.168.50.100",
+                "ROBOT_DDS_ALLOW_MULTICAST": "spdp",
+            }, out=out)
+            text = Path(out).read_text()
+            self.assertIn("<AllowMulticast>spdp</AllowMulticast>", text)
+            self.assertIn('<Peer address="192.168.50.100"/>', text)
+            info = cu.describe_uri(f"file://{out}")
+            self.assertEqual(info["allow_multicast"], "spdp")
+            self.assertEqual(info["peers"], ["192.168.50.11", "192.168.50.100"])
+
 
 class EntrypointTests(unittest.TestCase):
     """O entrypoint gera o XML só quando deve (sem ROS: o source é trocado por um stub)."""
