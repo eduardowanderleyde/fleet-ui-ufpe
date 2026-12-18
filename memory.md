@@ -10,6 +10,12 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
+### 2026-12-18 — Teste solo no CIn (em andamento)
+
+- ~14h: VM `fleet-cin` na TurtleLab + internet pelo iPhone. XML do robô aplicado (backup `.bak-20261218`) e `turtlebot4.service` reiniciado. O "ros2: command not found" foi só o SSH sem `.bashrc`.
+- **`make cin-diag` PASSOU DE PRIMEIRA**: tópicos `/tb1/*` descobertos direto do Mac (`scan`, `cmd_vel`, `tf`, `tf_static`, `battery_state`, `imu`, `wheel_status`…) e 11 nós do robô. `IpReasmFails 0 → 0` e `IpFragCreates 0 → 0` durante o diag. Saída em `fleet_ws/collections/cin_diag_20261218.txt`.
+- `make cin-check`: a 1ª execução saiu com código 2 (ver `cin_check_20261218.txt`); rodando de novo.
+
 ### 2026-12-17 — Preparação final para o teste solo de 18/12
 
 - **Escopo mudou: o Eduardo vai SOZINHO** (ele + TurtleBot4 + MacBook). Sem Bia e Fernanda, então **sem Parte B (T1–T3) nem Parte C (SUS)**. A H4 continua honestamente "não avaliada" nesta sessão.
