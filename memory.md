@@ -10,11 +10,22 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
-### 2026-12-18 — Teste solo no CIn (em andamento)
+### 2026-12-18 — Teste solo no CIn-UFPE (em andamento ~15h08)
 
-- ~14h: VM `fleet-cin` na TurtleLab + internet pelo iPhone. XML do robô aplicado (backup `.bak-20261218`) e `turtlebot4.service` reiniciado. O "ros2: command not found" foi só o SSH sem `.bashrc`.
-- **`make cin-diag` PASSOU DE PRIMEIRA**: tópicos `/tb1/*` descobertos direto do Mac (`scan`, `cmd_vel`, `tf`, `tf_static`, `battery_state`, `imu`, `wheel_status`…) e 11 nós do robô. `IpReasmFails 0 → 0` e `IpFragCreates 0 → 0` durante o diag. Saída em `fleet_ws/collections/cin_diag_20261218.txt`.
-- `make cin-check`: a 1ª execução saiu com código 2 (ver `cin_check_20261218.txt`); rodando de novo.
+- **~14h — Conectividade MacBook + VM `fleet-cin`:** internet simultânea por cabo Ethernet do CIn (`en6`) ou USB do iPhone (`en12`) + Wi-Fi `en0` na `TurtleLab` (`192.168.50.101`). VM Lima `fleet-cin` (`lima0` Bridged) pegou **`192.168.50.102`** com **0% de perda** no ping para o RPi (`192.168.50.11`, ~7,5–10 ms) e para a base Create 3 (`192.168.50.100`, ~6–50 ms). Roteador TP-Link `TurtleLab` (`192.168.50.1`) vai montado **em cima do próprio robô** (mitiga o risco de alcance Wi-Fi nos 95 m).
+- **XML do robô aplicado com backup:** salvo `/etc/turtlebot4/cyclonedds_rpi.xml.bak-20261218`; adicionados `<Peer address="192.168.50.102"/>` (mantendo `.103`, `usb0`, `wlan0`, `DontRoute`) + `<MaxMessageSize>1400B</MaxMessageSize>` + `<FragmentSize>1300B</FragmentSize>`, e `turtlebot4.service` reiniciado. **Lembrar de restaurar o `.bak-20261218` no fim da sessão!**
+- **`make cin-diag` PASSOU DE PRIMEIRA (`fleet_ws/collections/cin_diag_20261218.txt`):** tópicos `/tb1/*` descobertos direto do Mac (`scan`, `cmd_vel`, `tf`, `tf_static`, `battery_state`, `imu`, `wheel_status`…) e 11 nós do RPi, com **`IpReasmFails: 0 → 0`** e **`IpFragCreates: 0 → 0`** (comprova em campo a mitigação de fragmentação IP de 01/12).
+- **Achados críticos de engenharia em campo (para Seção 8.9 da dissertação):**
+  1. **`AllowMulticast` precisa ser `spdp` (nem `true` nem `false`!):**
+     - Com `AllowMulticast` padrão (`true`): descoberta SPDP/SEDP funcionava, mas o RPi mandava `/tb1/scan` (6,7 Hz localmente no RPi) por multicast `239.255.0.1` e o TP-Link derrubava → **0 Hz na VM**.
+     - Com `AllowMulticast=false` (`ROBOT_DISABLE_MULTICAST=true`, salvo em `cin_check_semmulticast_20261218.txt`): `/tb1/scan` chegou a **6,5–6,8 Hz**, **mas** a base Create 3 (`192.168.50.100`, porta efêmera `47030`, não `7410`) só é descoberta via SPDP multicast → `/tb1/odom` sumiu.
+     - **Solução definitiva validada — `<AllowMulticast>spdp</AllowMulticast>`** (`/tmp/fleet_dds/spdp_test.xml` com `Peers` `.11` e `.100`, `MaxMessageSize 1400B`, `FragmentSize 1300B`, `DontRoute true`, `ROBOT_DDS_DISCOVERY_SEC=18`): mantém SPDP multicast para descobrir o Create 3 e força **todos os dados** em unicast → `/tb1/scan` e `/tb1/odom` simultâneos sem perda!
+  2. **Base Create 3 & relógio NTP:** enquanto `Docked`, o Create 3 mostrou `IMU`/`Mouse` sem eventos, parou de anunciar `/tb1/odom` e tinha relógio atrasado ~115 dias (`2026-08-25`). Retirando o robô da base, sincronizando o RPi sem atraso de digitação de senha (via SSH `ControlMaster` `/tmp/tb4.sock`) e reiniciando `chrony` (`allow 192.168.186.0/24`, `local stratum 10`), o Create 3 (`192.168.186.2`) sincronizou via NTP com o RPi (`chronyc clients`: 2 msgs, `Drop 0`).
+- **Marco histórico — 1ª conexão completa ponta a ponta no TurtleBot4 físico (~15h00):**
+  - **`make cin-check`:** **14/14 `[OK]`** (`fleet_ws/collections/cin_check_20261218.txt`) — **22 nós descobertos**, `/tb1/scan` **6,8 Hz** (relógio **`+0,214 s`**), `/tb1/odom` **19,6 Hz** (relógio **`+0,054 s`**), `TF odom → base_link` OK.
+  - **Fleet UI web (`http://localhost:5173`, `robot_mode=true`, ROS 2 Humble):** **15/15 checks OK**, `Nav2 ON`, AMCL publicando `map → odom` (`x 1.021 | y 16.617 | yaw -8.6°`), planta `hall_cin_v4` carregada e **giro de confirmação `robot_wiggle` executado fisicamente no TurtleBot4** (*"O robô girou um pouquinho: conexão confirmada"*).
+- **Em andamento agora (~15h08):** criada rota `fleet_ws/routes/default/teste_1m.yaml` (1,0 m reto no corredor livre do mapa, `yaw = -1.57`) para primeiro teste de deslocamento em sala aberta antes da série repetida (`curta_real`) e da volta longa no Hall do CIn.
+- **Follow-up de código pós-campo:** suportar `<AllowMulticast>spdp</AllowMulticast>` nativamente em `fleet_ws/scripts/cyclone_unicast.py` (atualmente rodando via `CYCLONEDDS_URI=file:///tmp/fleet_dds/spdp_test.xml`).
 
 ### 2026-12-17 — Preparação final para o teste solo de 18/12
 
