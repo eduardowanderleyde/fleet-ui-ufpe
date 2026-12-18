@@ -5,7 +5,7 @@ export default function MapToolbar({
   showFloor, floorMismatch, onToggleFloor, savedMapMeta,
   floorOpacity, onFloorOpacityChange,
   mapOk, savingMap, saveMsg, onSave,
-  onCenter, hoverCoord,
+  onCenter, onFocusRobot, onZoomIn, onZoomOut, hoverCoord,
   mapName, setMapName, mapOptions, importingMap, importMsg, onImportMap,
 }) {
   const [showImport, setShowImport] = useState(false)
@@ -31,13 +31,33 @@ export default function MapToolbar({
 
       <div style={{ width: '1px', height: '20px', background: color.border, margin: '0 0.2rem' }} />
 
-      {/* Centrar — disponível sempre */}
+      {/* Centrar / Focar robô / Zoom + - */}
       <button onClick={onCenter}
         style={{ background: 'transparent', color: color.textFaint2, border: `1.5px solid ${color.border}`,
                  borderRadius: '6px', padding: '0.3rem 0.65rem', fontSize: '0.75rem',
                  fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
         ⊞ Centrar
       </button>
+      {onFocusRobot && (
+        <button onClick={onFocusRobot} title="Aproximar no robô (visão ~6 m)"
+          style={{ background: 'rgba(110,231,183,0.1)', color: color.success, border: `1.5px solid ${color.success}`,
+                   borderRadius: '6px', padding: '0.3rem 0.6rem', fontSize: '0.75rem',
+                   fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          🎯 Perto
+        </button>
+      )}
+      {onZoomIn && onZoomOut && (
+        <div style={{ display: 'inline-flex', gap: '2px' }}>
+          <button onClick={onZoomIn} title="Aumentar zoom"
+            style={{ background: 'transparent', color: color.textFaint2, border: `1.5px solid ${color.border}`,
+                     borderRadius: '6px', padding: '0.28rem 0.5rem', fontSize: '0.8rem',
+                     fontWeight: 700, cursor: 'pointer', fontFamily: 'monospace' }}>＋</button>
+          <button onClick={onZoomOut} title="Diminuir zoom"
+            style={{ background: 'transparent', color: color.textFaint2, border: `1.5px solid ${color.border}`,
+                     borderRadius: '6px', padding: '0.28rem 0.5rem', fontSize: '0.8rem',
+                     fontWeight: 700, cursor: 'pointer', fontFamily: 'monospace' }}>－</button>
+        </div>
+      )}
 
       {/* Planta / Salvar */}
       <button onClick={onToggleFloor} disabled={floorMismatch} aria-pressed={showFloor && !floorMismatch}

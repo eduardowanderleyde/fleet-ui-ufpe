@@ -18,7 +18,10 @@ export default function MapView({ robotId, poses, waypoints, onAddWaypoint, onRo
         savingMap={map.savingMap}
         saveMsg={map.saveMsg}
         onSave={map.saveBackground}
-        onCenter={() => { map.fitMap(); map.draw() }}
+        onCenter={() => { map.fitMap(true); map.draw() }}
+        onFocusRobot={map.focusRobot}
+        onZoomIn={() => map.zoomBy(1.4)}
+        onZoomOut={() => map.zoomBy(1 / 1.4)}
         hoverCoord={map.hoverCoord}
         mapName={map.mapName}
         setMapName={map.setMapName}

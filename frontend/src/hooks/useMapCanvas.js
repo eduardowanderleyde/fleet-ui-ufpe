@@ -63,6 +63,8 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
   const floorMetaRef = useRef(null)   // metadados da planta de fundo carregada
   const panRef       = useRef({ x: 0, y: 0 })
   const dragRef      = useRef(null)
+  const didDragRef   = useRef(false)
+  const userZoomedRef = useRef(false)
 
   const [mapOk, setMapOk]               = useState(false)
   const [showFloor, setShowFloor]       = useState(true)
@@ -402,7 +404,7 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
         if (imgRef.current.src !== dataUrl) {
           imgRef.current.src = dataUrl
           imgRef.current.onload = () => {
-            fitMap()
+            if (!userZoomedRef.current) fitMap()
             setMapOk(true)
             draw()
           }
@@ -420,7 +422,8 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
   useEffect(() => { draw() }, [draw, poses, robotId, waypoints])
 
   // Ajusta escala/pan para caber o mapa activo (SLAM ou warehouse estático)
-  const fitMap = useCallback(() => {
+  const fitMap = useCallback((resetUserZoom = false) => {
+    if (resetUserZoom) userZoomedRef.current = false
     const canvas = canvasRef.current
     if (!canvas) return
     const m = activeMap()
@@ -432,6 +435,46 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
     panRef.current   = { x: (W - m.width * s) / 2, y: (H - m.height * s) / 2 }
   }, [activeMap])
 
+  // Zoom centrado no meio do canvas (botões + / -)
+  const zoomBy = useCallback(factor => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    userZoomedRef.current = true
+    const W = canvas.width  || canvas.offsetWidth  || 600
+    const H = canvas.height || canvas.offsetHeight || 500
+    const mx = W / 2
+    const my = H / 2
+    const newScale = Math.max(0.04, Math.min(scaleRef.current * factor, 80))
+    panRef.current = {
+      x: mx - (mx - panRef.current.x) * (newScale / scaleRef.current),
+      y: my - (my - panRef.current.y) * (newScale / scaleRef.current),
+    }
+    scaleRef.current = newScale
+    draw()
+  }, [draw])
+
+  // Aproxima e centraliza no robô (ou 1º waypoint) com visão de ~6 m de largura
+  const focusRobot = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const m = activeMap()
+    const W = canvas.width  || canvas.offsetWidth  || 600
+    const H = canvas.height || canvas.offsetHeight || 500
+    const p = (poses && (poses[robotId] || poses[''] || poses.tb1 || Object.values(poses).find(v => v?.valid))) || null
+    const target = p?.valid
+      ? { x: p.x, y: p.y }
+      : (waypoints?.length ? { x: waypoints[0][0], y: waypoints[0][1] } : null)
+    if (!target) { fitMap(); draw(); return }
+    userZoomedRef.current = true
+    const pxPerMeter = Math.min(W, H) / 6.0
+    const newScale = Math.max(0.04, Math.min(pxPerMeter * m.resolution, 80))
+    const px = (target.x - m.origin_x) / m.resolution
+    const py = m.height - (target.y - m.origin_y) / m.resolution
+    scaleRef.current = newScale
+    panRef.current   = { x: W / 2 - px * newScale, y: H / 2 - py * newScale }
+    draw()
+  }, [activeMap, draw, fitMap, poses, robotId, waypoints])
+
   // Redimensiona canvas ao container e re-centra o mapa
   useEffect(() => {
     const canvas = canvasRef.current
@@ -439,7 +482,7 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
     const ro = new ResizeObserver(() => {
       canvas.width  = canvas.offsetWidth
       canvas.height = canvas.offsetHeight
-      if (mapMeta.current) fitMap()
+      if (mapMeta.current && !userZoomedRef.current) fitMap()
       draw()
     })
     // Inicializa dimensões imediatamente
@@ -452,6 +495,7 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
   // Zoom com scroll
   const onWheel = useCallback(e => {
     e.preventDefault()
+    userZoomedRef.current = true
     const canvas = canvasRef.current
     const rect   = canvas.getBoundingClientRect()
     const mx = e.clientX - rect.left
@@ -473,11 +517,17 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
     return () => canvas.removeEventListener('wheel', onWheel)
   }, [onWheel])
 
-  // Pan com botão direito ou middle
+  // Pan com clique esquerdo, direito, middle ou Alt (arrasto > 5 px move o mapa sem adicionar waypoint)
   const onMouseDown = e => {
-    if (e.button === 1 || e.button === 2 || e.altKey) {
-      dragRef.current = { x: e.clientX - panRef.current.x, y: e.clientY - panRef.current.y }
-      e.preventDefault()
+    if (e.button === 0 || e.button === 1 || e.button === 2 || e.altKey) {
+      didDragRef.current = false
+      dragRef.current = {
+        x: e.clientX - panRef.current.x,
+        y: e.clientY - panRef.current.y,
+        sx: e.clientX,
+        sy: e.clientY,
+      }
+      if (e.button !== 0) e.preventDefault()
     }
   }
   const onMouseMove = (e, onHover) => {
@@ -487,6 +537,11 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
       setHoverCoord(w)
     }
     if (!dragRef.current) return
+    if (Math.hypot(e.clientX - dragRef.current.sx, e.clientY - dragRef.current.sy) > 5) {
+      didDragRef.current = true
+      userZoomedRef.current = true
+    }
+    if (!didDragRef.current) return
     panRef.current = { x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y }
     draw()
   }
@@ -497,6 +552,7 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
   // via onAddWaypoint — esse hook só traduz canvas→mundo e ignora cliques
   // que façam parte de um arrasto).
   const onClick = (e, onAddWaypoint) => {
+    if (didDragRef.current) { didDragRef.current = false; return }
     if (dragRef.current || !onAddWaypoint) return
     const rect = canvasRef.current.getBoundingClientRect()
     const world = canvasToWorld(e.clientX - rect.left, e.clientY - rect.top)
@@ -533,7 +589,7 @@ export function useMapCanvas({ robotId, poses, waypoints, onRouteOutsideChange, 
     mapOk, showFloor, setShowFloor, floorMismatch, floorOpacity, setFloorOpacity,
     savedMapMeta, savingMap, saveMsg, hoverCoord,
     mapName, setMapName, mapOptions, importingMap, importMsg, importMap: doImportMap,
-    fitMap, draw, saveBackground,
+    fitMap, zoomBy, focusRobot, draw, saveBackground,
     onWheelBound: onWheel,
     onMouseDown, onMouseMove, onMouseLeave, onMouseUp, onClick,
   }

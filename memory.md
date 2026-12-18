@@ -24,8 +24,16 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 - **Marco histórico — 1ª conexão completa ponta a ponta no TurtleBot4 físico (~15h00):**
   - **`make cin-check`:** **14/14 `[OK]`** (`fleet_ws/collections/cin_check_20261218.txt`) — **22 nós descobertos**, `/tb1/scan` **6,8 Hz** (relógio **`+0,214 s`**), `/tb1/odom` **19,6 Hz** (relógio **`+0,054 s`**), `TF odom → base_link` OK.
   - **Fleet UI web (`http://localhost:5173`, `robot_mode=true`, ROS 2 Humble):** **15/15 checks OK**, `Nav2 ON`, AMCL publicando `map → odom` (`x 1.021 | y 16.617 | yaw -8.6°`), planta `hall_cin_v4` carregada e **giro de confirmação `robot_wiggle` executado fisicamente no TurtleBot4** (*"O robô girou um pouquinho: conexão confirmada"*).
-- **Em andamento agora (~15h08):** criada rota `fleet_ws/routes/default/teste_1m.yaml` (1,0 m reto no corredor livre do mapa, `yaw = -1.57`) para primeiro teste de deslocamento em sala aberta antes da série repetida (`curta_real`) e da volta longa no Hall do CIn.
-- **Follow-up de código pós-campo:** suportar `<AllowMulticast>spdp</AllowMulticast>` nativamente em `fleet_ws/scripts/cyclone_unicast.py` (atualmente rodando via `CYCLONEDDS_URI=file:///tmp/fleet_dds/spdp_test.xml`).
+- **Bugs de campo corrigidos ao vivo (sem rebuild da imagem Humble):**
+  - **`fleet_ws/src/fleet_data_collector/fleet_data_collector/main.py` (`7bed732`):** em ROS 2 Humble, `TopicMetadata` aceita 4 argumentos `(name, type, "cdr", "")` (Jazzy aceita 5 com `topic_id` e lista de QoS); antes o `sensor_collector` morria no `enable_collection`. Corrigido com fallback `try/except TypeError` (funciona em Jazzy e Humble) e copiado para o container rodando.
+  - **Mapa/zoom no MacBook (`useMapCanvas.js`, `MapView.jsx`, `MapToolbar.jsx`):** corrigido reset automático de zoom no `ResizeObserver` a cada 200 ms (`userZoomedRef`), adicionados botões **`🎯 Perto`**, **`＋`** e **`－`**, e liberado arrasto do mapa com clique esquerdo normal (`didDragRef > 5 px`).
+- **Primeiras navegações autônomas reais + bags SQLite3 gravados (~15h21–15h55):**
+  - Na sala aberta com `hall_cin_v4`, AMCL puxou a pose por divergência das paredes da sala vs. corredor do Hall (`2026-12-18_18-41-40_750507_e6b9fe20`, 5,8 MB).
+  - Trocado `ROBOT_MAP=cbsoft_open` (`start_pose = [0, 0, 0]`, `Pose inicial = 0.01, 0, 0` para forçar `--initial-pose` em cada replay) mantendo o LiDAR real no `local_costmap`.
+  - **Corrida validada `sala_1m_15esq_1m` (`1 m` → `15°` esq. → `1 m`):** bag `2026-12-18_18-54-32_295577_c5376762` (**1,37 MB**, **19,2 s**): `/odom` **335 msgs · 2,029 m**, `/scan` **125 frames · 1.000 raios/frame**, `/amcl_pose` **9 msgs**; ponto final coincidiu com o alvo `(1.97, 0.26)`.
+  - Geradas figuras reais em `fleet_ws/collections/`: `scan_trajetoria_2026-12-18.png` (20.736 pts LiDAR + trajetória `/odom` vs. rota planejada) e `arquitetura_campo_2026-12-18.png` (diagrama completo de módulos).
+  - Criada rota em "L" `fleet_ws/routes/default/sala_L_1m_dir.yaml` (`1 m` frente → `90°` direita → `1 m` direita) para próximas voltas / série repetida.
+- **Follow-up de código pós-campo:** suportar `<AllowMulticast>spdp</AllowMulticast>` nativamente em `fleet_ws/scripts/cyclone_unicast.py` (atualmente rodando via `CYCLONEDDS_URI=file:///tmp/fleet_dds/spdp_test.xml`) e restaurar `/etc/turtlebot4/cyclonedds_rpi.xml.bak-20261218` ao encerrar a sessão.
 
 ### 2026-12-17 — Preparação final para o teste solo de 18/12
 
