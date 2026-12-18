@@ -212,7 +212,11 @@ class SensorCollector(Node):
 
         topic_id = 0
         for tname, type_str, msg_cls in resolved:
-            meta = TopicMetadata(topic_id, tname, type_str, "cdr", [])
+            try:
+                meta = TopicMetadata(topic_id, tname, type_str, "cdr", [])
+            except TypeError:
+                # ROS 2 Humble: TopicMetadata(name, type, serialization_format, offered_qos_profiles='')
+                meta = TopicMetadata(tname, type_str, "cdr", "")
             topic_id += 1
             writer.create_topic(meta)
 
