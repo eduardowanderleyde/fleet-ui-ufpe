@@ -10,6 +10,17 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
+### 2026-12-18 — Revisão pós-campo
+
+- **Revisão do Claude (VPS) em 18/12 à noite**, commit `f754b8f` na branch `dissertacao-revisao-2026-12-15`: ajustes de rigor na `sec:res_ufpe_hardware`.
+  - Fragmentação: "compatível com a mitigação" em vez de "confirmou". A contribuição isolada dos 1400 B não foi medida, porque falta o controle com `ROBOT_DDS_SMALL_MSG=false`.
+  - Causa real: o AP descartava **tráfego multicast** (inclusive tópicos pequenos como `/tb1/ip`), e não "pacotes grandes".
+  - LiDAR: 20.736 pontos válidos no total, e não "1.000 por quadro".
+  - Os 8,46 cm e 7,43 cm vêm de **1 execução, em `/odom`, sem referência externa**, com o mapa `cbsoft_open` diferente da sala.
+  - O alcance do AP não foi medido; "comprovado" virou "demonstrado".
+  - Compila limpo; os avisos de overfull são pré-existentes. Zip novo em `~/apps/dissertacao-rascunhos/dissertacao_overleaf_2026-12-18.zip` (44 arquivos) + PDF `dissertacao_2026-12-18.pdf`. **No Mac: `git pull` antes de editar e usar o zip novo (o de 18/12 do Mac é anterior a `f754b8f`).**
+- Pendente: avisar Bia e Fernanda que `/etc/turtlebot4/cyclonedds_rpi.xml` ficou com `.102` + 1400B/1300B (o backup é `.bak-20261218`).
+
 ### 2026-12-18 — Teste solo no CIn-UFPE (em andamento ~15h08)
 
 - **~14h — Conectividade MacBook + VM `fleet-cin`:** internet simultânea por cabo Ethernet do CIn (`en6`) ou USB do iPhone (`en12`) + Wi-Fi `en0` na `TurtleLab` (`192.168.50.101`). VM Lima `fleet-cin` (`lima0` Bridged) pegou **`192.168.50.102`** com **0% de perda** no ping para o RPi (`192.168.50.11`, ~7,5–10 ms) e para a base Create 3 (`192.168.50.100`, ~6–50 ms). Roteador TP-Link `TurtleLab` (`192.168.50.1`) vai montado **em cima do próprio robô** (mitiga o risco de alcance Wi-Fi nos 95 m).
