@@ -12,6 +12,7 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ### 2026-12-18 — Revisão pós-campo
 
+- **21/12:** dissertação em `1a463db`, que reforça "em simulação" junto dos ~96 m (Cap. 9, legendas do Cap. 8, resumo e abstract). O zip que o Eduardo enviou era idêntico a `718c08c`. Pacote novo: `~/apps/dissertacao-rascunhos/dissertacao_overleaf_2026-12-21.zip` + `dissertacao_2026-12-21.pdf`. Os slides seguem aguardando o `.pptx` na VPS.
 - **DECISÃO do Eduardo (18/12, noite):** no robô REAL o experimento é a **rota curta da sala** `sala_1m_15esq_1m` (1 m + curva de 15° + 1 m, ~2 m). **Os 96 m (`percurso_cbsoft`) ficam SÓ em simulação**: não há plano de rodar 95–96 m no TurtleBot4. Dissertação ajustada em `718c08c` (os próximos passos no hardware são a série N≥5 desse percurso com fita métrica no ponto final + SUS; a subseção de ~96 m tem "Simulação" no título). O script de correção dos slides está em `~/apps/dissertacao-rascunhos/corrigir_pptx.py`, aguardando o `.pptx` ser enviado à VPS.
 - **Revisão do Claude (VPS) em 18/12 à noite**, commit `f754b8f` na branch `dissertacao-revisao-2026-12-15`: ajustes de rigor na `sec:res_ufpe_hardware`.
   - Fragmentação: "compatível com a mitigação" em vez de "confirmou". A contribuição isolada dos 1400 B não foi medida, porque falta o controle com `ROBOT_DDS_SMALL_MSG=false`.
