@@ -10,6 +10,22 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 
 ## Linha do tempo (mais recente primeiro)
 
+### 2026-12-22/23 — Vídeos do teste de 18/12 + inventário (sessão Claude na VPS)
+
+- **Vídeos** (gravados em 18/12, enviados pelo WhatsApp em 22/12) em `~/apps/fleet-videos/`, com folhas de quadros em `_sheets/`. 1024×576, com áudio de fundo baixo (não transcrito):
+  - `14.55.19` (82 s): **demo principal**. Fleet UI "Conectado — robô real 192.168.50.11" → rota da sala (3 pontos) → Executar → robô andando.
+  - `14.56.25` (50 s): `teste_1m` no `hall_cin_v4`, log "✓ Sucesso · sem falhas", `/odom 207 · /scan 80` (bate com o bag 18:23:04).
+  - `14.56.31` (28 s): outra volta de 1 m, com reposicionamento à mão.
+  - `14.58.17` (24 s): close do robô (roteador TurtleLab 192.168.50.1, etiqueta .11, LiDAR, display, lightring). **A partir de ~16 s aparecem humanoides do laboratório: cortar.**
+- **Bug achado no vídeo 14.56.25 (NÃO corrigido ainda):** `experiment_repeatability.py:468` chama `reader.close()`, e o `SequentialReader` do Humble não tem `close` → `_bag_compute_metrics` cai no `except` e o resumo da volta no robô real **perde as métricas** (distância odom, pontos do scan). O bag fica íntegro. Correção: `if hasattr(reader, "close"): reader.close()`. Junto: `_bag_sensor_summary`/`_bag_compute_metrics` tentam `mcap` antes do `sqlite3` (2 linhas de `[ERROR]` no log e rótulo "(mcap)" errado) → ler o `storage_identifier` do `metadata.yaml`.
+- **Atenção na defesa:** no vídeo 14.55.19, o seletor de mapa da tela mostra "warehouse" durante a rota da sala. É só o fundo desenhado no canvas (`useMapCanvas.js`), não o mapa do `map_server` (`cbsoft_open`). Ter a resposta pronta ou cortar o trecho.
+- **Opções em aberto oferecidas ao Eduardo:** (a) corrigir o bug do `close()` + o rótulo mcap; (b) montar um vídeo-demo de ~40 s (tela + robô + close, sem áudio, com legendas).
+- **Inventário de artefatos na VPS (fora do git):**
+  - `~/apps/campanha-longa/`: `run_relaunch_cbsoft.py`, `analise_longa.py` (desvio lateral + GT), `figura_longa.py`, `analise_longa.json`, `overlay_longa_gt.png`, `run.log`.
+  - `~/apps/dissertacao-rascunhos/`: `dissertacao_2026-12-21.pdf` + `dissertacao_overleaf_2026-12-21.zip` (atuais); `apresentacao_fleet_ui_2026-12-21_revisada.pptx/.pdf` (atuais); `corrigir_pptx.py`; `ficha_sexta_18_12.pdf/.html`; `secao_visao_intuitiva.tex`; `previa_secao_4.1.pdf`; versões antigas de 16 e 18/12.
+  - `~/apps/fleet-ui-dissertacao-vps/` (clone da branch `dissertacao-revisao-2026-12-15`, HEAD `1a463db`).
+  - Dados: `fleet_ws/collections/campanha_longa_2026-12-16/` (10 replays de 96 m com GT) e `..._sem_gt/` (1ª tentativa, só odom).
+
 ### 2026-12-18 — Revisão pós-campo
 
 - **21/12, slides:** `~/apps/dissertacao-rascunhos/apresentacao_fleet_ui_2026-12-21_revisada.pptx` (+ PDF renderizado). O `.pptx` enviado já tinha parte das correções. Aplicado: KPI da capa "~96 m em simulação"; slide 4 com 10 services e ~220 testes; slide 6 com o percurso_cbsoft "apenas selecionado, não executado no robô real"; slide 10 com FUUT temporal "0 (≤ 200 ms)"; slides 12 e 15 com a ressalva "1 execução, em /odom" e "125 quadros · 20.736 pontos"; slide 14 com P12 sem o IpReasm; slide 17 com Zenodo/Hugging Face. Pendência menor: a figura do slide 14 (`campo_ufpe_dds_diagnostico`) ainda traz "IpReasmFails 0→0" dentro da imagem, na barra spdp.
