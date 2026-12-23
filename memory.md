@@ -15,7 +15,20 @@ Registro consolidado de decisões, entregas e estado atual do projeto para passa
 - **Corrigido:** novo `fleet_ws/scripts/bag_storage.py` com `storage_ids()` (lê o `storage_identifier` do `metadata.yaml`) e `close_reader()` (só fecha se o leitor tiver `close()`), usado em `experiment_repeatability.py` e `analyze_runs.py`.
 - **`analyze_runs.py` tinha o mesmo bug, e pior:** no Humble a leitura da trajetória parava com `AttributeError`, ou seja, a comparação entre voltas (RMSE) falharia inteira na série N≥5.
 - **Testado** com um bag de simulação de 16/12 copiado e regravado em sqlite3, lido em `ros:humble-ros-base` e em Jazzy (sqlite3 e mcap): mesmas métricas nos três casos (odom 96,171 m; scan médio 228,4 pontos). Antes, no Humble: `{}`.
-- **A testar:** no TurtleBot4 e com os bags de 18/12 (não estão na VPS). Os resumos já exportados em 18/12 não são refeitos sozinhos; os bags estão íntegros e podem ser relidos.
+- **Confirmado com os 6 bags reais de 18/12** (cópias; originais em `~/apps/campo-18-12/collections`, hashes iguais antes e depois). Humble e Jazzy deram resultados idênticos. Completo em `~/apps/campo-18-12/metricas_recuperadas_2026-12-23.json`.
+
+  | Bag (hora UTC) | Percurso `/odom` | Janela `/odom` | Em movimento | LiDAR: média / mín. de pontos válidos | Scans |
+  |---|---|---|---|---|---|
+  | 18:11:13 | vazio (0 mensagens) | – | – | – | 0 |
+  | 18:21:00 | 0,260 m | 9,36 s | 1,2 s | 1005,4 / 979 | 55 |
+  | 18:22:24 | 0,811 m | 11,96 s | 3,4 s | 992,7 / 970 | 86 |
+  | 18:23:04 | 0,822 m | 11,70 s | 3,5 s | 1010,1 / 984 | 80 |
+  | 18:41:40 | 1,127 m | 81,24 s | 23,6 s | 985,2 / 770 | 544 |
+  | 18:54:32 (`sala_1m_15esq_1m`) | 2,029 m | 19,20 s | 9,7 s | 987,6 / 930 | 125 |
+
+  - "Em movimento" = do primeiro ao último passo de `/odom` acima de 2 mm (inclui pausas no meio). O `odom_avg_speed_ms` do resumo usa a janela inteira, com o robô parado: na volta de 2 m dá 0,106 m/s, contra ~0,21 m/s em movimento.
+  - Só há 1 volta da rota da sala: não serve para repetibilidade.
+- **A testar:** a correção rodando ao vivo no TurtleBot4 (resumo ao fim da volta).
 - **No PC do CIn:** basta `git pull`; `fleet_ws/scripts/` é montado do repositório, sem refazer a imagem.
 
 ### 2026-12-22/23 — Vídeos do teste de 18/12 + inventário (sessão Claude na VPS)
