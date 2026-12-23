@@ -49,6 +49,7 @@ from tf2_ros import Buffer, TransformListener, TransformException
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid, Odometry
 
+from bag_storage import close_reader, storage_ids
 from fleet_msgs.msg import FleetStatus
 from fleet_msgs.srv import (
     DisableCollection,
@@ -348,7 +349,7 @@ def _bag_sensor_summary(bag_path: Optional[str]) -> dict:
         return {}
     try:
         from rosbag2_py import Info
-        for storage in ("mcap", "sqlite3"):
+        for storage in storage_ids(bag_path):
             try:
                 meta = Info().read_metadata(bag_path, storage)
                 dur = meta.duration.nanoseconds / 1e9 if meta.duration.nanoseconds > 0 else None
@@ -384,13 +385,12 @@ def _bag_compute_metrics(bag_path: Optional[str]) -> dict:
 
         # ── Duração via metadata ──────────────────────────────────────
         duration_s: Optional[float] = None
-        storage_id_ok = "mcap"
-        for sid in ("mcap", "sqlite3"):
+        sids = storage_ids(bag_path)
+        for sid in sids:
             try:
                 meta = Info().read_metadata(bag_path, sid)
                 if meta.duration.nanoseconds > 0:
                     duration_s = meta.duration.nanoseconds / 1e9
-                    storage_id_ok = sid
                 break
             except Exception:
                 continue
@@ -399,7 +399,7 @@ def _bag_compute_metrics(bag_path: Optional[str]) -> dict:
         opts = rosbag2_py.ConverterOptions("cdr", "cdr")
         reader = rosbag2_py.SequentialReader()
         opened = False
-        for sid in (storage_id_ok, "sqlite3" if storage_id_ok == "mcap" else "mcap"):
+        for sid in sids:
             try:
                 reader.open(rosbag2_py.StorageOptions(uri=bag_path, storage_id=sid), opts)
                 opened = True
@@ -465,7 +465,7 @@ def _bag_compute_metrics(bag_path: Optional[str]) -> dict:
                 except Exception:
                     pass
 
-        reader.close()
+        close_reader(reader)
         print(f"[TRACE] bag_metrics: odom={odom_n} msgs  path={odom_path:.4f} m  scan={len(scan_valid)}  "
               f"imu={len(imu_norms)}  ble_rssi={len(ble_rssi_vals)}")
 

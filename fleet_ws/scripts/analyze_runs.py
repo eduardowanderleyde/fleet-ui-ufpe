@@ -28,6 +28,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from bag_storage import close_reader, storage_ids
+
 try:
     import matplotlib
 
@@ -90,7 +92,7 @@ def _open_reader(uri: str):
         input_serialization_format="cdr",
         output_serialization_format="cdr",
     )
-    for storage_id in ("mcap", "sqlite3"):
+    for storage_id in storage_ids(uri):
         reader = rosbag2_py.SequentialReader()
         try:
             reader.open(
@@ -108,14 +110,14 @@ def _topic_map(uri: str) -> Dict[str, str]:
     try:
         return {m.name: m.type for m in reader.get_all_topics_and_types()}
     finally:
-        reader.close()
+        close_reader(reader)
 
 
 def _topic_message_counts(uri: str) -> Dict[str, int]:
     """Contagens reais (metadata do bag); /amcl_pose pode existir no schema com 0 mensagens."""
     from rosbag2_py import Info
 
-    for storage in ("mcap", "sqlite3"):
+    for storage in storage_ids(uri):
         try:
             meta = Info().read_metadata(uri, storage)
             return {
@@ -131,7 +133,7 @@ def _bag_duration_sec(uri: str) -> Optional[float]:
     """Duração total gravada no metadata do rosbag (útil se há 1 msg na trajetória)."""
     from rosbag2_py import Info
 
-    for storage in ("mcap", "sqlite3"):
+    for storage in storage_ids(uri):
         try:
             meta = Info().read_metadata(uri, storage)
             return float(meta.duration.nanoseconds) * 1e-9
@@ -296,12 +298,12 @@ def _read_traj_xy(
             x = float(msg.pose.position.x)
             y = float(msg.pose.position.y)
         else:
-            reader.close()
+            close_reader(reader)
             raise RuntimeError(f"Tipo não suportado para trajetória: {typ}")
         hdr_sec = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         rows.append((bag_ns, hdr_sec, x, y))
 
-    reader.close()
+    close_reader(reader)
 
     if not rows:
         raise RuntimeError(f"Nenhuma mensagem em {topic}")

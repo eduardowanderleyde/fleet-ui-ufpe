@@ -33,6 +33,7 @@ jobs:
             fleet_ws/scripts/health_check.py \
             fleet_ws/scripts/experiment_repeatability.py \
             fleet_ws/scripts/analyze_runs.py \
+            fleet_ws/scripts/bag_storage.py \
             fleet_ws/scripts/cyclone_unicast.py \
             fleet_ws/scripts/robot_preflight.py \
             backend/robot_link.py \

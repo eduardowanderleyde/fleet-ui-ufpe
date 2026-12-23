@@ -14,6 +14,7 @@ python3 -m py_compile \
   "$ROOT/fleet_ws/scripts/health_check.py" \
   "$ROOT/fleet_ws/scripts/experiment_repeatability.py" \
   "$ROOT/fleet_ws/scripts/analyze_runs.py" \
+  "$ROOT/fleet_ws/scripts/bag_storage.py" \
   "$ROOT/fleet_ws/src/fleet_orchestrator/fleet_orchestrator/main.py" \
   "$ROOT/fleet_ws/src/fleet_data_collector/fleet_data_collector/main.py"
 
